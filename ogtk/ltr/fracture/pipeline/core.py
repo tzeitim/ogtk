@@ -9,6 +9,8 @@ from ogtk.utils import sfind, tabulate_paired_10x_fastqs_rs
 from .plotting import PlotDB
 from .types import FractureXp
 
+import rogtk
+
 
 class StepResults(NamedTuple):
     """Container for data to be passed to plotting"""
@@ -27,7 +29,7 @@ class PipelineStep(Enum):
     }
     
     FRACTURE = {
-        'required_params': {'umi_len', 'anchor_ont'},
+        'required_params': {'umi_len', 'anchor_ont', 'assembly_method'},
         'description': "Assemble short reads into contigs"
     }
     
@@ -254,12 +256,27 @@ class Pipeline:
                     
                     chi = (
                         pl.read_parquet(in_file)
-                        .pp.assembly_with_opt( #pyright: ignore
-                            start_k=self.xp.fracture['start_k'], 
-                            start_min_coverage=self.xp.fracture['start_min_coverage'],
-                            min_reads=self.xp.fracture['min_reads'], 
-                            prioritize_length=priority,
+                        .group_by(['umi'])
+                        .agg(
+                            rogtk.assemble_sequences(
+                            expr=pl.col('r2_seq'),
+                            k=self.xp.fracture['start_k'],
+                            min_coverage=self.xp.fracture['start_min_coverage'],
+                            method=self.xp.fracture['assembly_method'],  
+                            start_anchor="GAGACTGCATGG",
+                            end_anchor="TTTAGTGAGGGT",
+                            auto_k=False,
+
+                        )
                             )
+                        # organize the api extension
+                       # .pp.assembly_with_opt( #pyright: ignore
+                       #     start_k=self.xp.fracture['start_k'], 
+                       #     start_min_coverage=self.xp.fracture['start_min_coverage'],
+                       #     min_reads=self.xp.fracture['min_reads'], 
+                       #     prioritize_length=priority,
+                       #     method=self.xp.fracture['assembly_method'],  
+                       #     )
                         .with_columns(pl.lit(self.xp.target_sample).alias('sample_id'))
                     )
                     chi.write_parquet(out_file)
