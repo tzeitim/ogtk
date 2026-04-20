@@ -66,6 +66,38 @@ P(b | R_g) ∝ π_intbc(b) · Π_r [ P(y_r | b) · P(ℓ_r | b, spanning) ]
 
 Decision for intBC: `b* = argmax_b P(b | R_g)`. `intbc_valid` iff both (i) the log-posterior margin over the runner-up exceeds `bayes_decision_threshold` (default 2.0) AND (ii) the multi-read support gate (below) passes.
 
+### Intuition: escaping the frequentist trap
+
+The per-read factorisation above is equivalent to a two-component mixture that makes the argument visible. Each read of the UMI cloud is either a **real** amplicon of this molecule or a **chimeric** artefact:
+
+```
+P(y_r, ℓ_r | b) = α · P_real(y_r, ℓ_r | b)  +  (1 - α) · P_chimera(y_r, ℓ_r)
+```
+
+- **Real branch**: `y_r = b` up to extraction noise `q`; `ℓ_r` drawn from the spanning-read length distribution — concentrated near full cassette length (~900–1000 bp for the 1 kb cassette), or on a deletion-mode length if `b` is flagged in the hotspot catalogue.
+- **Chimera branch**: `y_r` roughly uniform over intBCs observed in the library; `ℓ_r` drawn from the PCR-bias short-fragment distribution (empirical median ~450 bp in our data; see `pcr_bias_analysis_plan.md:25`).
+- `α`: per-UMI real-read fraction. Fit jointly with `b` under a Beta(1, 1) prior, or fixed globally (e.g. `α = 0.5`) as a simpler first pass.
+
+**Why the frequentist loses.** The count rule `b* = argmax_b #{r : y_r = b}` uses only `y_r` and ignores `ℓ_r` entirely. PCR chimeras (UMI from molecule A + intBC from molecule B) amplify preferentially because they are short, so chimeric reads can **outnumber** the real ones in a contaminated UMI. Majority vote then picks the chimera. The length signal — which would disambiguate — never enters the decision.
+
+**Why the Bayesian wins.** In the mixture, every read contributes under every hypothesis `b`, not just a vote for its own `y_r`. A read whose `y_r` disagrees with `b` is scored under *both* branches. The real branch gives it low likelihood (wrong extraction is rare, governed by `q`). The chimera branch gives it a *high* likelihood **if its length is chimera-typical** (short). In other words, a wrong-voting short read is **expected** under the truth — it is explained as a chimera, not penalised. The chimera branch is what makes "majority votes wrong" survivable.
+
+**Worked example.** A UMI with 7 short reads (`ℓ ≈ 450 bp`) extracting `b_chimera`, and 3 long reads (`ℓ ≈ 950 bp`) extracting `b_true`.
+
+Under hypothesis "`b_chimera` is truth":
+- The 7 `y_r = b_chimera` reads must be real → `P_real(ℓ ≈ 450)` is grossly small (real reads should span the full cassette; order `10⁻³` each).
+- The 3 `y_r = b_true` reads must be chimeras → `P_chimera(ℓ ≈ 950)` is grossly small (chimeras are short; order `10⁻³` each).
+
+Under hypothesis "`b_true` is truth":
+- The 3 `y_r = b_true` long reads are real → `P_real(ℓ ≈ 950) ≈ 10⁻¹`. Natural.
+- The 7 `y_r = b_chimera` short reads are chimeras → `P_chimera(ℓ ≈ 450) ≈ 10⁻¹`. Natural.
+
+Posterior ratio: ~`10²⁰` in favour of `b_true` from the length channel alone, before any of the other factors (sequence-match noise, intBC prior) weigh in. Count-based voting sees none of this and assigns `b_chimera` 7 : 3.
+
+**Why this matters for our libraries.** The trap is most dangerous when (a) chimeric reads outnumber real reads and (b) the intBC sits at the opposite end of the molecule from the UMI, so extracting an intBC requires a spanning read. Both conditions hold for the pooled-SC libraries (`pcr_bias_analysis_plan.md:104–164`). The Bayesian mixture turns PCR's preference for producing short chimeras — the very thing that breaks the frequentist decision — into the length fingerprint that identifies them and discounts their vote.
+
+**Takeaway.** Bayesian ≠ weighted counting. It is a generative model where reads that "vote wrong" under the truth are *re-explained* as chimeras with high likelihood rather than counted against the truth. The side channel doing this work is read length; the frequentist cannot see it because the count rule never touches `ℓ_r`.
+
 ## Implementation and data flow
 
 Four data levels run through the pipeline. Keeping them straight is essential because the model operates differently at each level.
@@ -286,21 +318,26 @@ Existing `contigs_segmented_*` paths are not touched. Tree-building reads whiche
 
 ## Configuration
 
-New fields on `FractureXp`:
+New fields on `FractureXp`. Each row's **Stage** column names the pipeline phase(s) the parameter acts on, using the vocabulary from the data-flow diagram above:
 
-| Field | Default | Description |
-|---|---|---|
-| `bayesian_assembly` | `False` | Master switch. When true, the Bayes path runs in preprocess and fracture. |
-| `bayes_prior_source` | `'auto'` | `'bulk_parquet'` / `'analytic'` / `'auto'` (use bulk if path exists, else analytic with a warning). |
-| `bayes_prior_path` | `None` | Path to a `bayes_priors/` directory from a paired bulk run. |
-| `bayes_hotspot_catalogue` | `None` | CSV under `configs/bayes_hotspots/`. |
-| `bayes_cassette_type` | `None` | `'5mer'`, `'10mer'`, `'20mer'` — used by the analytic prior. |
-| `bayes_topk` | `5` | Candidate count per transition. |
-| `bayes_decision_threshold` | `2.0` | Log-posterior margin required for intBC acceptance. |
-| `bayes_em_iterations` | `1` | Background-prior refit iterations. |
-| `bayes_min_read_support` | `2` | `R_min` for the selection gate. |
-| `bayes_read_margin` | `1.0` | Per-read log margin a supporting read must exceed. |
-| `bayes_read_score_floor` | `-5.0` | Absolute per-read score floor; reads below this abstain. |
+- **priors** — prior-fitting step (runs once before the per-molecule decoder).
+- **reads** — the intBC assignment path, which scores per-read intBC extractions and votes at the molecule level.
+- **segments** — per-transition candidate generation and per-candidate scoring (de Bruijn assembly + size/background priors + match-likelihood).
+- **stitching** — the support gate and per-transition acceptance that commit a consensus and feed it to `stitch_segments_bayes`.
+
+| Field | Default | Stage | Role |
+|---|---|---|---|
+| `bayesian_assembly` | `False` | all | **Master opt-in switch.** When `True`, preprocess and fracture branch into the Bayes path and write to `contigs_bayes_*`; when `False`, the pipeline runs the legacy count-vote / greedy-stitch path unchanged. No partial state — either the whole molecular-decoder runs under Bayes or none of it does. Leave off for safe incremental adoption; turn on per-sample via YAML when ready. |
+| `bayes_prior_source` | `'auto'` | priors | **Selects where the size prior comes from.** `'bulk_parquet'` loads pre-fit artefacts from a paired bulk library's `bayes_priors/` — the most accurate option for SC runs, because bulk is not corrupted by the same ambient-DNA / PCR bias that affects SC. `'analytic'` synthesises the prior from cassette geometry (Gaussian around expected transition length) — a safe fallback when no paired bulk exists. `'auto'` prefers bulk when `bayes_prior_path` exists and otherwise falls back to analytic with a warning — good for config files shared across samples that may or may not have a paired bulk. The resulting prior is then consumed by **reads** (intBC length term) and **segments** (candidate length term). |
+| `bayes_prior_path` | `None` | priors | **Location of the paired-bulk prior artefacts.** Path to a `bayes_priors/` directory produced by an earlier `bayes_priors fit` invocation on a bulk library. Consulted only when `bayes_prior_source ∈ {'bulk_parquet', 'auto'}`; ignored otherwise. |
+| `bayes_hotspot_catalogue` | `None` | priors | **Seeds the deletion-mode component of the size prior mixture** (consumed later in **segments** scoring, where candidates can sit on a deletion mode without being penalised as PCR artefacts). Path to the CSV listing known recurrent breakpoints for the declared cassette type. Without this, real editing deletions (e.g. the 437:581D / 253:765D hotspots in the 5mer cassette) look like short PCR artefacts to the size prior. The catalogue is additive — an empty file is valid and yields unimodal priors. |
+| `bayes_cassette_type` | `None` | priors | **Cassette geometry declaration** (`'5mer'`, `'10mer'`, `'20mer'`). Used by the analytic prior to compute expected transition lengths `μ_t` from `CASSETTE_CONFIGS` in `cassiopeia_petracer.py`, and by the hotspot-catalogue loader to pick matching rows. Required whenever `bayes_prior_source='analytic'` or the fallback branch of `'auto'` might fire. |
+| `bayes_topk` | `5` | segments | **Candidate-consensus count per transition.** Controls how many candidate consensuses `generate_segment_candidates` emits per `(molecule, transition)`. Trades coverage of the candidate space (larger K → more chance the true consensus is in the set) against compute (each candidate incurs a likelihood + priors evaluation + per-read support pass). `3` runs ~40% faster with marginal precision loss on clean data; `10` gives diminishing returns. Performance knob, not a quality knob — the model's correctness does not depend on K beyond a small minimum. |
+| `bayes_decision_threshold` | `2.0` | reads | **Posterior-margin gate for intBC acceptance** (molecule-level decision at the end of the reads path). Minimum log-posterior margin over the runner-up required to commit `b*`. In natural-log units: `2.0` ≈ e² ≈ 7.4× posterior-odds ratio. Raising it → fewer commits, higher precision, more UMIs flagged `intbc_low_support`. Dominant lever for intBC precision-vs-recall. |
+| `bayes_em_iterations` | `1` | priors | **Background-prior refit passes.** `1` = no refit (the prior stays at the initial bulk empirical-Bayes estimate). `≥2` = EM-lite: re-fit `π_bg` using only posterior-high molecules from the previous pass. Rarely changes results because `π_bg` is already fit on the clean subpopulation; carries a small risk of prior collapse on unusual data. Keep at `1` unless you see the P3 metrics motivating a refit. |
+| `bayes_min_read_support` | `2` | reads + stitching | **`R_min` for the selection gate.** Applied in two places with identical semantics: (i) at the end of the **reads** path, a molecule's intBC `b*` is accepted iff ≥ `R_min` reads independently prefer it; (ii) in **stitching**, a per-transition consensus `c*_t` is accepted iff ≥ `R_min` of the molecule's reads whose segment covers `t` independently prefer it. `2` is the natural minimum enforcing the "more than one read" rule. `1` is permissive (accepts singletons but marks them `singleton_supported=True`). `3+` is aggressive — high precision at the cost of losing low-coverage molecules. **Primary recall-vs-precision lever**; the P3 sweep in the verification plan picks the shipping default on real data. |
+| `bayes_read_margin` | `1.0` | reads + stitching | **Per-read log margin required to count as supporting** (applied to both the per-read intBC score and the per-read-per-candidate segment score in the stitching support gate). A read's per-read score must beat its second-best option by at least this amount to contribute to the support count. In natural-log units: `1.0` ≈ e ≈ 2.7× per-read-odds ratio. Raise when you want each supporting read to provide stronger per-read evidence (useful when `bayes_min_read_support=1` and you need quality per vote). |
+| `bayes_read_score_floor` | `-5.0` | reads + stitching | **Absolute per-read score floor for supporting reads** (applied everywhere a read "supports" something — both in the intBC vote and in the stitching support gate). Prevents the "lesser of evils" case where a read favours its top choice by margin but scores every option poorly — a hallmark of chimeric reads whose segment at `t` does not match any plausible consensus. Reads below the floor are treated as abstentions, not support. Tune by inspecting the `s_r` distribution on known-good reads from a clean run (e.g. F7_1_FACS). |
 
 ### Example YAML
 
