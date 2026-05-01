@@ -1,6 +1,30 @@
 # Bayesian Assembly Model for PEtracer Molecules
 
-**Status**: Design, not yet implemented (Apr 2026)
+> **Status (May 2026): SUPERSEDED.** The length-aware mixture model described
+> below was investigated in Phase A and abandoned: PCR template-switching at
+> triplet hotspots and in-cell single-strand-annealing repair across the same
+> triplets produce identical `(y_r, ℓ_r)` distributions, so length cannot
+> discriminate. The chimera-detection problem was solved instead by a
+> **per-intBC validated reference + per-(cell, intBC) sequence-content scoring**
+> approach (chain-selection strategies including UCHIME-style joint pattern
+> matching). AUROC = 0.83 against gold-standard cell-line consistency truth on
+> s3_3c.
+>
+> **The actual implementation lives in:**
+>   - `ogtk/ltr/fracture/pipeline/bayes_chimera.py` — production module.
+>   - `ogtk/ltr/fracture/extensions/bayes_chimera.py` — pipeline extension
+>     with `score` and `annotate_alleles` steps.
+>   - `analyses/bayes_chimera/summary.md` — full design rationale, the
+>     length-channel-was-wrong story, and validation results.
+>   - `analyses/bayes_chimera/PHASE_A_REPORT.md` — operational catalog of
+>     scripts, outputs, and downstream impact numbers.
+>   - `analyses/bayes_chimera/figures/algorithm_infographic.svg` — visual
+>     overview of the production algorithm.
+>
+> The text below is preserved as a record of the design journey but does NOT
+> describe the shipped algorithm.
+
+---
 
 ## Context
 
@@ -24,7 +48,14 @@ The model ships as a single combined release covering intBC and stitching togeth
 
 ## Mathematical formulation
 
-Notation.
+The model splits into two levels, each a distinct posterior with its own priors and decision rule, applied at a different stage of the pipeline:
+
+- **Level 1 — Before assembly.** Assign the correct intBC to each UMI. Scored once per molecule before segmentation, operating on whole reads.
+- **Level 2 — During assembly.** Choose the consensus sequence for each segment transition and stitch them into a contig. Scored per transition, operating on segments and candidate consensuses.
+
+The two levels are mathematically independent — either can be enabled without the other. They ship as a single release because of the cascade: a wrong intBC assigns the wrong reads to a molecule, which corrupts the transition matrix the Level 2 decoder operates on. Fixing only Level 1 or only Level 2 is not verifiably useful on contaminated libraries.
+
+Notation (shared).
 
 - Molecule: `g = (sbc, umi)` for bulk / SM, `g = (cbc, umi)` for SC.
 - Reads for the molecule: `R_g`.
@@ -32,28 +63,7 @@ Notation.
 - Candidate consensus set at transition `t` for molecule `g`: `C_{g,t} = {c^{(1)}, ..., c^{(K)}}`.
 - Assembly: `A_g = (c_{g,t_1}, ..., c_{g,t_M})`.
 
-### Per-segment posterior
-
-```
-P(c | R_g, t) ∝ L(R_g, t | c) · π_size(|c| | t) · π_bg(c | t)
-```
-
-- **Likelihood** `L`: Bernoulli noise model over matching reads with noise floor ε ≈ 0.02.
-  `log L = n_match(c) · log(1-ε) + (n_obs - n_match(c)) · log(ε)`, where `n_match(c)` counts reads whose segment at `t` is within edit-distance ≤ 2 of `c`.
-- **Size prior** `π_size(ℓ | t)`: 2-component mixture — expected-length mode plus deletion-hotspot mode(s) seeded from a curated catalogue.
-- **Background-path prior** `π_bg(c | t)`: categorical empirical-Bayes prior over consensuses observed across the population at `t`, with Laplace smoothing.
-
-### Whole-molecule posterior
-
-Per-transition terms are conditionally independent given the META anchors (neighbouring segments share anchors), so:
-
-```
-P(A_g | R_g) ∝ π_total_size(Σ |c_t| | cassette_type) · Π_t [ L · π_size · π_bg ]
-```
-
-Decoding decomposes into per-transition argmax plus a global length rescoring step on the stitched molecule. No MCMC or full EM over molecules is required.
-
-### intBC–UMI posterior
+### Level 1 — Before assembly: intBC–UMI posterior
 
 ```
 P(b | R_g) ∝ π_intbc(b) · Π_r [ P(y_r | b) · P(ℓ_r | b, spanning) ]
@@ -66,7 +76,7 @@ P(b | R_g) ∝ π_intbc(b) · Π_r [ P(y_r | b) · P(ℓ_r | b, spanning) ]
 
 Decision for intBC: `b* = argmax_b P(b | R_g)`. `intbc_valid` iff both (i) the log-posterior margin over the runner-up exceeds `bayes_decision_threshold` (default 2.0) AND (ii) the multi-read support gate (below) passes.
 
-### Intuition: escaping the frequentist trap
+#### Intuition: escaping the frequentist trap
 
 The per-read factorisation above is equivalent to a two-component mixture that makes the argument visible. Each read of the UMI cloud is either a **real** amplicon of this molecule or a **chimeric** artefact:
 
@@ -97,6 +107,33 @@ Posterior ratio: ~`10²⁰` in favour of `b_true` from the length channel alone,
 **Why this matters for our libraries.** The trap is most dangerous when (a) chimeric reads outnumber real reads and (b) the intBC sits at the opposite end of the molecule from the UMI, so extracting an intBC requires a spanning read. Both conditions hold for the pooled-SC libraries (`pcr_bias_analysis_plan.md:104–164`). The Bayesian mixture turns PCR's preference for producing short chimeras — the very thing that breaks the frequentist decision — into the length fingerprint that identifies them and discounts their vote.
 
 **Takeaway.** Bayesian ≠ weighted counting. It is a generative model where reads that "vote wrong" under the truth are *re-explained* as chimeras with high likelihood rather than counted against the truth. The side channel doing this work is read length; the frequentist cannot see it because the count rule never touches `ℓ_r`.
+
+### Level 2 — During assembly: segment and molecule posteriors
+
+Level 2 runs once the molecule's reads are fixed (by Level 1 or by the legacy count-vote path). It scores candidate consensus sequences at each transition `t` of the cassette and then rescores the stitched whole-molecule length.
+
+#### Per-segment posterior
+
+```
+P(c | R_g, t) ∝ L(R_g, t | c) · π_size(|c| | t) · π_bg(c | t)
+```
+
+- **Likelihood** `L`: Bernoulli noise model over matching reads with noise floor ε ≈ 0.02.
+  `log L = n_match(c) · log(1-ε) + (n_obs - n_match(c)) · log(ε)`, where `n_match(c)` counts reads whose segment at `t` is within edit-distance ≤ 2 of `c`.
+- **Size prior** `π_size(ℓ | t)`: 2-component mixture — expected-length mode plus deletion-hotspot mode(s) seeded from a curated catalogue.
+- **Background-path prior** `π_bg(c | t)`: categorical empirical-Bayes prior over consensuses observed across the population at `t`, with Laplace smoothing.
+
+#### Whole-molecule posterior
+
+Per-transition terms are conditionally independent given the META anchors (neighbouring segments share anchors), so:
+
+```
+P(A_g | R_g) ∝ π_total_size(Σ |c_t| | cassette_type) · Π_t [ L · π_size · π_bg ]
+```
+
+Decoding decomposes into per-transition argmax plus a global length rescoring step on the stitched molecule. No MCMC or full EM over molecules is required.
+
+The same chimera-vs-real mixture logic from Level 1 applies here with segments in place of reads: a short segment at a transition where the size prior expects a long one is re-explained as belonging to a chimeric read, not counted against the true consensus. A standalone Level 2 intuition section mirroring the intBC worked example is deferred until the stitching-side numbers are nailed down.
 
 ## Implementation and data flow
 
