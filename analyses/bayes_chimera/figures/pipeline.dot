@@ -1,0 +1,98 @@
+digraph PhaseA {
+    rankdir=TB;
+    splines=true;
+    nodesep=0.4;
+    ranksep=0.65;
+    fontname="Helvetica";
+    node [fontname="Helvetica", fontsize=10, margin="0.18,0.10"];
+    edge [fontname="Helvetica", fontsize=9, color="#555555"];
+
+    /* ===== BULK pillar ===== */
+    subgraph cluster_bulk {
+        label="BULK LIBRARIES — build the validated reference\n(4T1_11, F7_1_FACS, Fpp4)";
+        labelloc="t";
+        fontsize=12;
+        fontcolor="#a06000";
+        style="rounded,filled";
+        color="#a06000";
+        fillcolor="#fff7e6";
+
+        b_pr  [shape=cylinder, fillcolor="#fff7e6", color="#a06000", style="filled",
+               label="parsed_reads.arrow\n(read_id, sbc, umi, intbc_assigned)"];
+        b_asm [shape=cylinder, fillcolor="#fff7e6", color="#a06000", style="filled",
+               label="assembled_debug.parquet\n(sbc, umi, transition,\nconsensus_seq, _n_segments)"];
+        b_join [shape=box, fillcolor="#f0f5ff", color="#1d39c4", style="rounded,filled",
+                label="08_per_intbc_reference.py\njoin on (sbc, umi)\n→ enrich each (umi, transition, consensus_seq)\nwith intbc_assigned"];
+        b_count [shape=box, fillcolor="#f0f5ff", color="#1d39c4", style="rounded,filled",
+                 label="aggregate per (intbc, transition, consensus_seq):\ncount distinct UMIs supporting"];
+        b_filt  [shape=box, fillcolor="#f0f5ff", color="#1d39c4", style="rounded,filled",
+                 label="reproducibility filter:\nkeep entries with ≥3 UMIs\nof the same intbc in the same library\n(real biology vs stochastic chimera)"];
+        b_ref   [shape=note, fillcolor="#fcffe6", color="#7cb305", style="filled",
+                 label="validated_per_intbc/per_intbc_entries.parquet\n14,501 entries × 100 intBCs\n13,745 canonical-consec + 756 reproducible skips\n(e.g. META01→META04 with 42k UMIs of support)"];
+
+        b_pr  -> b_join;
+        b_asm -> b_join;
+        b_join -> b_count -> b_filt -> b_ref;
+    }
+
+    /* ===== SC pillar ===== */
+    subgraph cluster_sc {
+        label="SINGLE-CELL LIBRARIES — score against the validated reference\n(scc_6_6, s3_3c)";
+        labelloc="t";
+        fontsize=12;
+        fontcolor="#0050b3";
+        style="rounded,filled";
+        color="#0050b3";
+        fillcolor="#e6f4ff";
+
+        s_pr  [shape=cylinder, fillcolor="#e6f4ff", color="#0050b3", style="filled",
+               label="parsed_reads.arrow\n(read_id, cbc, umi, intbc_assigned)"];
+        s_seg [shape=cylinder, fillcolor="#e6f4ff", color="#0050b3", style="filled",
+               label="intermediate/segments_debug.parquet\n(sbc, umi, transition, segment_seq)"];
+        s_join [shape=box, fillcolor="#f0f5ff", color="#1d39c4", style="rounded,filled",
+                label="09_sc_against_per_intbc.py\njoin on (sbc, umi)\n→ bring cbc + intbc_assigned\nonto each segment row"];
+        s_agg  [shape=box, fillcolor="#f0f5ff", color="#1d39c4", style="rounded,filled",
+                label="aggregate per (cbc, intbc, transition, segment_seq):\ncount reads → consensus_seq + n_reads\nper (cell, intBC, transition)"];
+        s_score [shape=box, fillcolor="#fff0f6", color="#c41d7f", style="rounded,filled",
+                 label="per-(cell, intBC) score:\ncanonical_fraction (structural)\nvalidated_match_fraction (sequence-level)"];
+        s_out   [shape=note, fillcolor="#fff0f6", color="#c41d7f", style="filled",
+                 label="bayes_chimera_sc_per_intbc/\n<sample>__sc_per_intbc_scored.parquet"];
+
+        s_pr  -> s_join;
+        s_seg -> s_join;
+        s_join -> s_agg -> s_score -> s_out;
+    }
+
+    /* ===== Validation pillar ===== */
+    subgraph cluster_val {
+        label="VALIDATION — independent gold-standard truth";
+        labelloc="t";
+        fontsize=12;
+        fontcolor="#531dab";
+        style="rounded,filled";
+        color="#531dab";
+        fillcolor="#f9f0ff";
+
+        v_intbc [shape=box, fillcolor="#f9f0ff", color="#531dab", style="rounded,filled",
+                 label="10: build intbc → cell_line map\n4T1: 30 unique intBCs\nF7: 70 intBCs in F7_1_FACS+Fpp4"];
+        v_cell  [shape=box, fillcolor="#f9f0ff", color="#531dab", style="rounded,filled",
+                 label="classify each top-10k cellBC by\nintBC-population dominance\n(4T1 / F7 / mixed / uninformative)"];
+        v_label [shape=box, fillcolor="#f9f0ff", color="#531dab", style="rounded,filled",
+                 label="per (cell, intBC) consistency_status:\nCONSISTENT, INCONSISTENT_cross_population,\ncell_mixed, intbc_unknown"];
+        v_pr    [shape=note, fillcolor="#f9f0ff", color="#531dab", style="filled",
+                 label="PR / ROC sweep\nAUROC = 0.79 (s3_3c)\nvmf ≥ 0.3 = F1-optimal threshold"];
+
+        v_intbc -> v_cell -> v_label -> v_pr;
+    }
+
+    /* ===== Cross-pillar edges ===== */
+    b_ref -> s_score [color="#7cb305", penwidth=2, label="lookup against\nper-intBC reference"];
+    b_ref -> v_intbc [color="#7cb305", penwidth=1.5, style=dashed, label="population assignment"];
+    s_pr -> v_cell  [color="#0050b3", penwidth=1.5, style=dashed];
+    s_out -> v_pr   [color="#c41d7f", penwidth=1.5, style=dashed];
+
+    /* ===== Downstream ===== */
+    d_out [shape=note, fillcolor="#fff0f6", color="#c41d7f", style="filled",
+           label="12: per-UMI annotation parquet\n= alleles_pl rows + (vmf, canonical_frac, n_reads)\n\nvmf ≥ 0.3 → 95% allele retention,\n95% cell retention,\n~1 fewer (chimeric) intBC per cell"];
+    s_out -> d_out;
+}
