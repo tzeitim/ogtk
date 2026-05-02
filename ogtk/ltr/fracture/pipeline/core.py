@@ -33,6 +33,11 @@ class PipelineStep(Enum):
         'description': "Assemble short reads into contigs"
     }
 
+    CHIMERA_FILTER = {
+        'required_params': {'bayes_chimera_reference_path', 'bayes_chimera_cassette_type'},
+        'description': "Re-assign intBC and drop chimera-suspect (cell, intBC) pairs; re-stitch survivors"
+    }
+
     TEST = {
         'required_params': {'target_sample'},
         'description': "Makes a downsampled fastq file for testing purposes"
@@ -1032,6 +1037,203 @@ class Pipeline:
             self.logger.error(f"Failed to preprocess data: {str(e)}", with_traceback=True)
             raise
     @call
+    @pipeline_step(PipelineStep.CHIMERA_FILTER)
+    def chimera_filter(self) -> StepResults|None:
+        """Re-assign intBC per UMI using sequence content + per-intBC bulk reference,
+        drop chimera-suspect (cell, intBC) pairs, re-stitch survivors into a clean
+        contigs file.
+
+        Inputs (in `{sample_wd}/`):
+          - `parsed_reads.arrow` (or `.parquet`)  — for `cbc` + count-vote `intbc_assigned`.
+          - `intermediate/assembled_debug.parquet` — per-(sbc, umi, transition) consensus.
+          - bulk reference at `xp.bayes_chimera_reference_path`.
+
+        Outputs:
+          - `{sample_wd}/contigs_segmented_filtered.arrow` (filtered contigs).
+          - `{sample_wd}/intermediate/bayes_chimera_scores.parquet` (per-(cell, intBC) scores).
+          - `{sample_wd}/intermediate/intbc_assigned_refined.parquet` (per-UMI refined intBC).
+
+        cassiopeia_petracer can be configured to consume `contigs_segmented_filtered.arrow`
+        in place of `contigs_segmented_valid.arrow`.
+        """
+        from . import bayes_chimera as bc
+        from .segmentation import stitch_segments
+
+        cfg_ref = getattr(self.xp, 'bayes_chimera_reference_path', None)
+        cfg_cassette = getattr(self.xp, 'bayes_chimera_cassette_type', None)
+        cfg_strategy = getattr(self.xp, 'bayes_chimera_chain_strategy', bc.DEFAULT_STRATEGY)
+        cfg_threshold = getattr(self.xp, 'bayes_chimera_vmf_threshold', 0.3)
+
+        if not cfg_ref or not cfg_cassette:
+            raise ValueError(
+                "chimera_filter requires xp.bayes_chimera_reference_path and "
+                "xp.bayes_chimera_cassette_type to be set"
+            )
+        ref_path = Path(cfg_ref)
+        if not ref_path.exists():
+            raise FileNotFoundError(f"bulk reference not found: {ref_path}")
+
+        sample_wd = Path(self.xp.sample_wd)  # type: ignore
+        intermediate_dir = sample_wd / "intermediate"
+        intermediate_dir.mkdir(exist_ok=True)
+        asm_path = intermediate_dir / "assembled_debug.parquet"
+        if not asm_path.exists():
+            raise FileNotFoundError(
+                f"chimera_filter requires {asm_path} (run fracture first)"
+            )
+
+        # Resolve parsed_reads (.arrow preferred).
+        pr_arrow = sample_wd / "parsed_reads.arrow"
+        pr_parquet = sample_wd / "parsed_reads.parquet"
+        if pr_arrow.exists():
+            pr_ldf = pl.scan_ipc(pr_arrow)
+        elif pr_parquet.exists():
+            pr_ldf = pl.scan_parquet(pr_parquet)
+        else:
+            raise FileNotFoundError(f"parsed_reads not found in {sample_wd}")
+
+        ref = pl.read_parquet(ref_path)
+        self.logger.info(
+            f"[chimera_filter] reference: {ref.height:,} entries × {ref['intbc'].n_unique():,} intBCs"
+        )
+
+        # 1. Refined intBC per UMI.
+        refined = bc.assign_intbc_per_umi(
+            parsed_reads_ldf=pr_ldf,
+            assembled_ldf=pl.scan_parquet(asm_path),
+            bulk_reference_df=ref,
+            cassette_type=cfg_cassette,
+            intbc_col='intbc_assigned',
+        )
+        n_total = refined.height
+        n_assigned = refined.filter(pl.col('intbc_refined').is_not_null()).height
+        n_dropped = n_total - n_assigned
+        self.logger.info(
+            f"[chimera_filter] refined assignment: {n_assigned:,} of {n_total:,} UMIs "
+            f"assignable ({100*n_assigned/max(n_total,1):.1f}%); "
+            f"{n_dropped:,} dropped as unassignable"
+        )
+        refined_path = intermediate_dir / "intbc_assigned_refined.parquet"
+        refined.write_parquet(refined_path)
+
+        # 2. Per-(cell, refined_intBC) chimera score. Inject the refined intBC into
+        #    the parsed_reads stream so aggregate_chain_per_cell_intbc bins UMIs
+        #    by the new intBC.
+        refined_lookup = (
+            refined
+            .filter(pl.col('intbc_refined').is_not_null())
+            .select(['cbc', 'umi', pl.col('intbc_refined').alias('intbc_assigned_refined')])
+            .lazy()
+        )
+        pr_with_refined = (
+            pr_ldf
+            .join(refined_lookup, on=['cbc', 'umi'], how='inner')
+            .with_columns(pl.col('intbc_assigned_refined').alias('intbc_assigned'))
+            .drop('intbc_assigned_refined')
+        )
+
+        cons = bc.aggregate_chain_per_cell_intbc(
+            parsed_reads_ldf=pr_with_refined,
+            assembled_ldf=pl.scan_parquet(asm_path),
+            cassette_type=cfg_cassette,
+            strategy=cfg_strategy,
+            bulk_reference=ref if cfg_strategy == 'viterbi_with_prior' else None,
+            intbc_col='intbc_assigned',
+        )
+        scores = bc.score_per_pair(cons, ref, cassette_type=cfg_cassette)
+        scores_path = intermediate_dir / "bayes_chimera_scores.parquet"
+        scores.write_parquet(scores_path)
+        n_pass = scores.filter(pl.col('validated_match_fraction') >= cfg_threshold).height
+        self.logger.info(
+            f"[chimera_filter] vmf >= {cfg_threshold}: {n_pass:,} of {scores.height:,} "
+            f"(cell, intBC) pairs pass ({100*n_pass/max(scores.height,1):.1f}%)"
+        )
+
+        # 3. Determine surviving UMIs: those whose refined (cbc, intbc) pair passes vmf.
+        surviving_pairs = scores.filter(pl.col('validated_match_fraction') >= cfg_threshold).select(
+            ['cbc', 'intbc']
+        )
+        surviving_umis = (
+            refined
+            .filter(pl.col('intbc_refined').is_not_null())
+            .join(
+                surviving_pairs.rename({'intbc': 'intbc_refined'}),
+                on=['cbc', 'intbc_refined'], how='inner',
+            )
+            .select(['cbc', 'umi'])
+        )
+        self.logger.info(
+            f"[chimera_filter] {surviving_umis.height:,} surviving UMIs "
+            f"(of {n_total:,} total = {100*surviving_umis.height/max(n_total,1):.1f}%)"
+        )
+
+        # 4. Filter assembled_debug to surviving UMIs and re-stitch.
+        # Map (cbc, umi) → (sbc, umi). Need (sbc, umi) keys for assembled_debug.
+        # Resolve via a parsed_reads join.
+        sbc_umi_lookup = (
+            pr_ldf.select(['sbc', 'umi', 'cbc'])
+            .unique(subset=['sbc', 'umi'], keep='first')
+            .collect()
+        )
+        survivor_keys = surviving_umis.join(sbc_umi_lookup, on=['cbc', 'umi'], how='inner').select(
+            ['sbc', 'umi']
+        )
+
+        assembled_filtered = (
+            pl.scan_parquet(asm_path)
+            .join(survivor_keys.lazy(), on=['sbc', 'umi'], how='inner')
+            .collect()
+        )
+
+        # 5. Stitch surviving UMIs.
+        # Need metas + cassette anchor length from the existing config.
+        metas_csv = self.xp.fracture.get('metas_csv') or getattr(self.xp, 'features_csv', None)
+        if not metas_csv:
+            raise ValueError("chimera_filter requires fracture.metas_csv or features_csv to stitch")
+        metas_df = pl.read_csv(metas_csv)
+        cassette_start_anchor_len = (
+            len(self.xp.start_anchor) if hasattr(self.xp, 'start_anchor') and self.xp.start_anchor else None
+        )
+        stitch_group_cols = ['sbc', 'umi'] if 'sbc' in assembled_filtered.columns else ['umi']
+        stitched = assembled_filtered.lazy().pp.stitch_segments(  # type: ignore[attr-defined]
+            metas=metas_df,
+            seq_col='consensus_seq',
+            cassette_start_anchor_len=cassette_start_anchor_len,
+            group_cols=stitch_group_cols,
+        )
+        contigs_df = stitched.rename({'stitched_seq': 'contig'}).collect()
+        contigs_df = contigs_df.with_columns(
+            pl.col('contig').str.len_chars().alias('length'),
+            pl.lit(self.xp.target_sample).alias('sample_id'),
+        )
+
+        ipc_ext = '.arrow' if getattr(self.xp, 'use_ipc', False) else '.parquet'
+        out_file = sample_wd / f"contigs_segmented_filtered_valid{ipc_ext}"
+        if ipc_ext == '.arrow':
+            contigs_df.write_ipc(out_file)
+        else:
+            contigs_df.write_parquet(out_file)
+        self.logger.io(
+            f"[chimera_filter] wrote {out_file}  ({contigs_df.height:,} clean contigs)"
+        )
+
+        return StepResults(
+            results={
+                'contigs_filtered': str(out_file),
+                'bayes_chimera_scores': str(scores_path),
+                'intbc_assigned_refined': str(refined_path),
+            },
+            metrics={
+                'n_umis_total': n_total,
+                'n_umis_assignable': n_assigned,
+                'n_pairs_passing_vmf': n_pass,
+                'n_surviving_umis': surviving_umis.height,
+                'n_filtered_contigs': contigs_df.height,
+                'frac_surviving_umis': surviving_umis.height / max(n_total, 1),
+            },
+        )
+
+    @call
     def run_extensions(self) -> bool:
         """Run enabled post-processing extensions"""
         # Check if extensions are configured
@@ -1316,6 +1518,8 @@ class Pipeline:
             self.preprocess()
         if self.should_run_step(PipelineStep.FRACTURE):
             self.fracture()
+        if self.should_run_step(PipelineStep.CHIMERA_FILTER):
+            self.chimera_filter()
         #self.run_qcs()
 
     def get_metric_from_summary(self, step: str, metric: str, default=None):
