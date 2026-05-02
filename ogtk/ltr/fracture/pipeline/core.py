@@ -879,11 +879,14 @@ class Pipeline:
             use_ipc = getattr(self.xp, 'use_ipc', False)
             ipc_ext = '.arrow' if use_ipc else '.parquet'
 
-            # Build input file paths with fallback for backwards compatibility
+            # Build input file paths with fallback to the other format if the
+            # preferred one is missing (handles workdirs produced under a
+            # different use_ipc setting).
             in_files = {}
+            other_ext = '.parquet' if ipc_ext == '.arrow' else '.arrow'
             for key, base in [('valid', 'parsed_reads'), ('invalid', 'parsed_reads_invalid')]:
                 preferred = f"{self.xp.sample_wd}/{base}{ipc_ext}"  #pyright:ignore
-                fallback = f"{self.xp.sample_wd}/{base}.parquet"   #pyright:ignore
+                fallback = f"{self.xp.sample_wd}/{base}{other_ext}"   #pyright:ignore
                 in_files[key] = preferred if Path(preferred).exists() else fallback
 
             for key,in_file in in_files.items():
