@@ -33,6 +33,15 @@ class PipelineStep(Enum):
         'description': "Assemble short reads into contigs"
     }
 
+    BUILD_BAYES_REFERENCE = {
+        'required_params': {
+            'bayes_chimera_reference_path',
+            'bayes_chimera_cassette_type',
+            'bayes_chimera_reference_samples',
+        },
+        'description': "Build the per-intBC validated reference from a list of bulk samples"
+    }
+
     CHIMERA_FILTER = {
         'required_params': {'bayes_chimera_reference_path', 'bayes_chimera_cassette_type'},
         'description': "Re-assign intBC and drop chimera-suspect (cell, intBC) pairs; re-stitch survivors"
@@ -1037,6 +1046,99 @@ class Pipeline:
             self.logger.error(f"Failed to preprocess data: {str(e)}", with_traceback=True)
             raise
     @call
+    @pipeline_step(PipelineStep.BUILD_BAYES_REFERENCE)
+    def build_bayes_reference(self) -> StepResults|None:
+        """Build the per-intBC validated bulk reference from a list of bulk samples.
+
+        For each sample listed in `xp.bayes_chimera_reference_samples`:
+          - Loads `parsed_reads.arrow` (or .parquet) and
+            `intermediate/assembled_debug.parquet` from `{pro_workdir}/{sample}/`.
+          - Joins them on `(sbc, umi)` to attach `intbc_assigned` to each
+            assembled (UMI, transition, consensus_seq) entry.
+          - Counts distinct UMIs per `(intbc, transition, consensus_seq)`.
+          - Filters to entries supported by ≥3 UMIs (reproducibility).
+
+        Then merges the per-bulk references (max UMI count, union of source
+        labels) and writes to `xp.bayes_chimera_reference_path`.
+
+        This is a "global" step — it ignores `target_sample` and processes the
+        configured list of bulks. Run it once per project to produce the
+        reference that CHIMERA_FILTER needs on every SC sample.
+        """
+        from . import bayes_chimera as bc
+
+        cfg_ref_path = getattr(self.xp, 'bayes_chimera_reference_path', None)
+        cfg_cassette = getattr(self.xp, 'bayes_chimera_cassette_type', None)
+        cfg_samples = getattr(self.xp, 'bayes_chimera_reference_samples', None)
+        cfg_min_umis = getattr(self.xp, 'bayes_chimera_reference_min_umis', 3)
+
+        if not cfg_ref_path or not cfg_cassette or not cfg_samples:
+            raise ValueError(
+                "build_bayes_reference requires xp.bayes_chimera_reference_path, "
+                "xp.bayes_chimera_cassette_type, and xp.bayes_chimera_reference_samples"
+            )
+        if not isinstance(cfg_samples, (list, tuple)) or len(cfg_samples) == 0:
+            raise ValueError(
+                "bayes_chimera_reference_samples must be a non-empty list of sample names"
+            )
+
+        ref_path = Path(cfg_ref_path)
+        ref_path.parent.mkdir(parents=True, exist_ok=True)
+
+        per_bulk_refs = []
+        for sample in cfg_samples:
+            sample_wd = Path(self.xp.pro_workdir) / sample  # type: ignore
+            asm_path = sample_wd / "intermediate" / "assembled_debug.parquet"
+            pr_arrow = sample_wd / "parsed_reads.arrow"
+            pr_parquet = sample_wd / "parsed_reads.parquet"
+
+            if pr_arrow.exists():
+                pr_ldf = pl.scan_ipc(pr_arrow)
+            elif pr_parquet.exists():
+                pr_ldf = pl.scan_parquet(pr_parquet)
+            else:
+                raise FileNotFoundError(
+                    f"build_bayes_reference: parsed_reads not found in {sample_wd}"
+                )
+            if not asm_path.exists():
+                raise FileNotFoundError(
+                    f"build_bayes_reference: {asm_path} missing — run fracture on {sample} first"
+                )
+
+            self.logger.info(f"[build_bayes_reference] {sample}: building per-bulk reference")
+            per_bulk = bc.build_per_intbc_reference(
+                parsed_reads_ldf=pr_ldf,
+                assembled_ldf=pl.scan_parquet(asm_path),
+                cassette_type=cfg_cassette,
+                min_umis=cfg_min_umis,
+                source_label=sample,
+            )
+            self.logger.info(
+                f"[build_bayes_reference] {sample}: "
+                f"{per_bulk.height:,} entries pass ≥{cfg_min_umis} UMIs"
+            )
+            per_bulk_refs.append(per_bulk)
+
+        combined = bc.merge_per_intbc_references(per_bulk_refs)
+        n_intbcs = combined['intbc'].n_unique()
+        combined.write_parquet(ref_path)
+        self.logger.io(
+            f"[build_bayes_reference] wrote {ref_path}  "
+            f"({combined.height:,} entries × {n_intbcs:,} distinct intBCs)"
+        )
+
+        return StepResults(
+            results={
+                'bayes_chimera_reference': str(ref_path),
+            },
+            metrics={
+                'n_reference_entries': combined.height,
+                'n_distinct_intbcs': n_intbcs,
+                'n_bulk_samples': len(cfg_samples),
+            },
+        )
+
+    @call
     @pipeline_step(PipelineStep.CHIMERA_FILTER)
     def chimera_filter(self) -> StepResults|None:
         """Re-assign intBC per UMI using sequence content + per-intBC bulk reference,
@@ -1518,6 +1620,8 @@ class Pipeline:
             self.preprocess()
         if self.should_run_step(PipelineStep.FRACTURE):
             self.fracture()
+        if self.should_run_step(PipelineStep.BUILD_BAYES_REFERENCE):
+            self.build_bayes_reference()
         if self.should_run_step(PipelineStep.CHIMERA_FILTER):
             self.chimera_filter()
         #self.run_qcs()

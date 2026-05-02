@@ -36,11 +36,13 @@ class FractureXp(Xp):
     extensions: List[str]
     extension_steps: Dict[str, List[str]]
     extension_config: Dict[str, Dict[str, Any]]
-    # bayes_chimera (CHIMERA_FILTER pipeline step) configuration
+    # bayes_chimera (BUILD_BAYES_REFERENCE + CHIMERA_FILTER pipeline steps) configuration
     bayes_chimera_reference_path: str        # path to per-intBC validated bulk reference parquet
     bayes_chimera_cassette_type: str         # '5mer' | '10mer' | '20mer'
     bayes_chimera_chain_strategy: str        # 'graph_max_weight' (default) | 'modal_chain' | 'per_transition_mode' | 'viterbi_with_prior'
     bayes_chimera_vmf_threshold: float       # drop (cell, intBC) pairs below this vmf (default 0.3)
+    bayes_chimera_reference_samples: List[str]   # bulk samples to use when BUILDING the reference
+    bayes_chimera_reference_min_umis: int    # reproducibility threshold for the reference (default 3)
     # Format configuration for Arrow IPC support
     use_ipc: bool  # Enable Arrow IPC for intermediate files (2-5x faster I/O)
     ipc_for_intermediates: bool  # Use IPC only for intermediates, Parquet for finals
