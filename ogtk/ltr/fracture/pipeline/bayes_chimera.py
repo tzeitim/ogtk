@@ -351,6 +351,94 @@ def _strategy_graph_path(
     return pl.DataFrame(out_rows)
 
 
+# ---------------------------------------------------------------------------
+# Per-UMI intBC assignment (replaces the count-vote in preprocess)
+# ---------------------------------------------------------------------------
+
+
+def assign_intbc_per_umi(
+    parsed_reads_ldf: pl.LazyFrame,
+    assembled_ldf: pl.LazyFrame,
+    bulk_reference_df: pl.DataFrame,
+    cassette_type: str,
+    intbc_col: str = "intbc_assigned",
+) -> pl.DataFrame:
+    """Assign one intBC per UMI by sequence-content match to the bulk reference.
+
+    Algorithm (replaces the upstream per-read count-vote):
+      1. Invert the bulk per-intBC reference into
+         `(transition, consensus_seq) -> {intbcs that have this exact entry}`.
+      2. For each UMI's per-(transition) assembled consensus, look up the
+         inverted table to find which bulk-known intBCs claim its consensus.
+      3. Tally votes across canonical transitions per candidate intBC. Pick the
+         intBC with the most votes. Tie-break in favour of the count-vote
+         `intbc_assigned` if it tied, else lexicographically.
+      4. UMIs whose top vote is 0 (no transitions matched any reference entry)
+         get `intbc_refined = None` (unassignable; should be dropped).
+
+    `intbc_col` names the column in `parsed_reads_ldf` carrying a candidate
+    intBC per UMI (typically the legacy count-vote field, used only as a
+    tiebreaker — pass any column that contains a per-UMI intBC label, or
+    None-equivalent).
+
+    Output schema:
+        cbc, umi, intbc_assigned, intbc_refined,
+        n_transitions_observed, n_transitions_supporting_refined, refine_score
+    """
+    from collections import Counter, defaultdict
+
+    canon = canonical_metas(cassette_type)
+    umi_lookup = (
+        parsed_reads_ldf
+        .select(["sbc", "umi", "cbc", pl.col(intbc_col).alias("intbc_assigned")])
+        .unique(subset=["sbc", "umi"], keep="first")
+    )
+    per_umi = (
+        assembled_ldf
+        .filter(pl.col("start_meta").is_in(canon) & pl.col("end_meta").is_in(canon))
+        .join(umi_lookup, on=["sbc", "umi"], how="inner")
+        .select(["cbc", "umi", "intbc_assigned", "start_meta", "end_meta", "consensus_seq", "_n_segments"])
+        .collect()
+    )
+
+    inv: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    for row in bulk_reference_df.iter_rows(named=True):
+        key = (row["start_meta"], row["end_meta"], row["consensus_seq"])
+        inv[key].add(row["intbc"])
+
+    out_rows = []
+    for (cbc, umi), grp in per_umi.group_by(["cbc", "umi"]):
+        intbc_assigned = grp["intbc_assigned"][0]
+        votes: Counter = Counter()
+        n_transitions = 0
+        for r in grp.iter_rows(named=True):
+            n_transitions += 1
+            for b in inv.get((r["start_meta"], r["end_meta"], r["consensus_seq"]), ()):
+                votes[b] += 1
+
+        if not votes:
+            refined = None
+            top_vote = 0
+        else:
+            top_vote = max(votes.values())
+            top_intbcs = [b for b, v in votes.items() if v == top_vote]
+            refined = (
+                intbc_assigned if intbc_assigned in top_intbcs else sorted(top_intbcs)[0]
+            )
+
+        out_rows.append({
+            "cbc": cbc,
+            "umi": umi,
+            "intbc_assigned": intbc_assigned,
+            "intbc_refined": refined,
+            "n_transitions_observed": n_transitions,
+            "n_transitions_supporting_refined": top_vote,
+            "refine_score": (top_vote / n_transitions) if n_transitions > 0 else 0.0,
+        })
+
+    return pl.DataFrame(out_rows)
+
+
 def aggregate_chain_per_cell_intbc(
     parsed_reads_ldf: pl.LazyFrame,
     assembled_ldf: pl.LazyFrame,
