@@ -1351,10 +1351,16 @@ class Pipeline:
             return True
         
         # Look for contigs file (check all strategy variants and both formats)
-        # on valid reads only
+        # on valid reads only.
+        #
+        # Preference order:
+        #   1. contigs_segmented_filtered_valid.{arrow,parquet}  ← bayes_chimera output
+        #      (when CHIMERA_FILTER step ran). Preferred so downstream extensions
+        #      operate on the chimera-cleaned population automatically.
+        #   2. contigs_<strategy>_valid.{arrow,parquet}           ← legacy fracture output.
         key = 'valid'
         contigs_path = None
-        for strategy in ['segmented', 'masked', 'direct']:
+        for strategy in ['segmented_filtered', 'segmented', 'masked', 'direct']:
             # Check IPC format first, then Parquet
             for ext in ['.arrow', '.parquet']:
                 candidate = Path(f"{self.xp.sample_wd}/contigs_{strategy}_{key}{ext}")
