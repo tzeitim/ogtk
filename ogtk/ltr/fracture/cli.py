@@ -10,7 +10,11 @@ __all__ = [
 ]
 
 # Define the pipeline step names for argument parsing without importing PipelineStep
-PIPELINE_STEP_NAMES = ['dorado', 'parquet', 'preprocess', 'fracture', 'test']
+PIPELINE_STEP_NAMES = [
+    'dorado', 'parquet', 'preprocess', 'fracture',
+    'build_bayes_reference', 'chimera_filter',
+    'test',
+]
 
 def parse_args():
     """Parse command line arguments"""
