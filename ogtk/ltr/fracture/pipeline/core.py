@@ -1309,6 +1309,17 @@ class Pipeline:
             pl.lit(self.xp.target_sample).alias('sample_id'),
         )
 
+        # Attach per-UMI read count so downstream consumers (cassiopeia_petracer)
+        # see the same schema as the standard fracture output.
+        pr_schema_names = pr_ldf.collect_schema().names()
+        reads_col = 'reads_intbc' if 'reads_intbc' in pr_schema_names else 'reads'
+        reads_lookup = (
+            pr_ldf.select(['umi', pl.col(reads_col).alias('reads')])
+            .unique(subset=['umi'], keep='first')
+            .collect()
+        )
+        contigs_df = contigs_df.join(reads_lookup, on='umi', how='left')
+
         ipc_ext = '.arrow' if getattr(self.xp, 'use_ipc', False) else '.parquet'
         out_file = sample_wd / f"contigs_segmented_filtered_valid{ipc_ext}"
         if ipc_ext == '.arrow':
