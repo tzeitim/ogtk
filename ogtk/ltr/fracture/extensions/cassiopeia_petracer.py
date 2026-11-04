@@ -775,7 +775,13 @@ def plug_cassiopeia(
                 )
 
     # Concatenate all partition results
-    alleles_pl = pl.concat(res) if res else pl.DataFrame()
+    if not res:
+        raise ValueError(
+            "plug_cassiopeia: no molecules left to align after filtering. "
+            f"none_mod_skipped={nones}, filter_metrics={filter_metrics}. "
+            "Check fracture min_reads and the intBC whitelist thresholds."
+        )
+    alleles_pl = pl.concat(res)
 
     return StepResults(
             results={
