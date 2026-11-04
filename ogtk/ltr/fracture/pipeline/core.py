@@ -1024,7 +1024,7 @@ class Pipeline:
             if not extension:
                 self.logger.error(f"Extension '{ext_name}' not found")
                 self.logger.info(f"Available extensions: {extension_registry.get_available()}")
-                continue
+                return False
 
             # Set up extension-specific logging
             ext_log_dir = Path(self.xp.sample_wd) / "logs"
@@ -1247,9 +1247,7 @@ class Pipeline:
             
             self.logger.info("Pipeline completed successfully")
 
-            self.run_extensions()
-            
-            return True
+            return self.run_extensions()
             
         except Exception as e:
             self.logger.error(f"Pipeline failed: {str(e)}", with_traceback=True)
