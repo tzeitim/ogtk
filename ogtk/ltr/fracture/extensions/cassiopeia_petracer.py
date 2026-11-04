@@ -859,7 +859,7 @@ def parse_contigs(
         .with_columns(
             pl.col('contig').str
             .extract(f'{int_anchor1}(.+?){int_anchor2}', 1).alias('intBC'),
-            pl.col('contig').str.replace(f'.*{int_anchor2}', '').alias('contig')
+            pl.col('contig').str.replace(f'^.*?{int_anchor2}', '').alias('contig')
         )
     )
     
