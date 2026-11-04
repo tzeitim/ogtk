@@ -867,6 +867,7 @@ def generate_refs_from_fasta(refs_fasta_path: str|Path, anchor1: str, anchor2: s
     """ Given a FASTA file with references it generates a trimmed version of the cassettes for aligment
 
     Supports FASTA headers in multiple formats:
+    - ">1mer" → mod_1mer
     - ">5mer" → mod_5mer
     - ">v5mer_xxx" → mod_5mer
     - ">10mer" → mod_10mer
@@ -912,6 +913,7 @@ CASSETTE_END_MARKER = "_CASSETTE_END_"
 TARGET_ORDER = ["RNF2", "HEK3", "EMX1"]  # Order within each triplet
 
 CASSETTE_CONFIGS = {
+    "1mer": {"n_metas": 0, "n_targets": 3},
     "5mer": {"n_metas": 4, "n_targets": 12},
     "10mer": {"n_metas": 9, "n_targets": 27},
     "20mer": {"n_metas": 19, "n_targets": 57},
@@ -936,7 +938,7 @@ def filter_segment_types_for_cassette(
     Args:
         segment_types: DataFrame with start_meta, end_meta, count columns
         metas: DataFrame with feature column (META01, META02, etc.)
-        cassette_type: One of "5mer", "10mer", "20mer"
+        cassette_type: One of "1mer", "5mer", "10mer", "20mer"
         min_freq_threshold: Minimum frequency (0-1) for an unexpected meta to be kept.
                            Default 0.7 (70%). Set to 1.0 to strictly filter.
         total_molecules: Total number of molecules for frequency calculation.
