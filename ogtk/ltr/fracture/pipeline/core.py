@@ -29,7 +29,7 @@ class PipelineStep(Enum):
     }
     
     FRACTURE = {
-        'required_params': {'umi_len', 'anchor_ont', 'assembly_method'},
+        'required_params': {'umi_len', 'anchor_ont'},
         'description': "Assemble short reads into contigs"
     }
     
@@ -247,41 +247,50 @@ class Pipeline:
                 self.xp.fracture['start_min_coverage'] = 25
                 self.xp.fracture['start_k'] = 17
                 self.xp.fracture['min_reads'] = 100 
+            sub_indices = ['CGTGAT','ACATCG','GCCTAA','TGGTCA','CACTGT','ATTGGC','GATCTG','TCAAGT','CTGATC','AAGCTA']
 
             if not self.xp.dry:
                 self.logger.info(f'Reading {in_file}')
-                for priority in [True, False]:
-                    out_file = f"{self.xp.sample_wd}/contigs_pl_{priority}.parquet" #pyright:ignore
-                    self.logger.info(f"exporting assembled contigs to {out_file}")
-                    
-                    chi = (
-                        pl.read_parquet(in_file)
-                        .group_by(['umi'])
-                        .agg(
-                            rogtk.assemble_sequences(
-                            expr=pl.col('r2_seq'),
-                            k=self.xp.fracture['start_k'],
-                            min_coverage=self.xp.fracture['start_min_coverage'],
-                            method=self.xp.fracture['assembly_method'],  
-                            start_anchor="GAGACTGCATGG",
-                            end_anchor="TTTAGTGAGGGT",
-                            auto_k=False,
+                for priority in [False]:
+                    for sub_index in sub_indices:
+                        out_file = f"{self.xp.sample_wd}/contigs_{sub_index}_pl_{priority}.parquet" #pyright:ignore
+                        self.logger.info(f"exporting assembled contigs to {out_file}")
+                        
+                        chi = (
+                            pl.scan_parquet(in_file)
+                            .filter(pl.col('umi').str.contains(sub_index))
+                            .head(10_000_000)
+                            .collect()
+                            .group_by(['umi'])
+                            .agg(
+                                rogtk.assemble_sequences(
+                                expr=pl.col('r2_seq'),
+                                k=self.xp.fracture['start_k'],
+                                min_coverage=self.xp.fracture['start_min_coverage'],
+                                method=self.xp.fracture['assembly_method'],  
+                                start_anchor="GAGACTGCATGG",
+                                end_anchor="TTTAGTGAGGGT",
+                                auto_k=False,
 
-                        )
                             )
-                        # organize the api extension
-                       # .pp.assembly_with_opt( #pyright: ignore
-                       #     start_k=self.xp.fracture['start_k'], 
-                       #     start_min_coverage=self.xp.fracture['start_min_coverage'],
-                       #     min_reads=self.xp.fracture['min_reads'], 
-                       #     prioritize_length=priority,
-                       #     method=self.xp.fracture['assembly_method'],  
-                       #     )
-                        .with_columns(pl.lit(self.xp.target_sample).alias('sample_id'))
-                    )
-                    chi.write_parquet(out_file)
-
-                    self.logger.critical(f"{(chi.get_column('length')==0).mean():.2%} failed")
+                                )
+                            # organize the api extension
+                           # .pp.assembly_with_opt( #pyright: ignore
+                           #     start_k=self.xp.fracture['start_k'], 
+                           #     start_min_coverage=self.xp.fracture['start_min_coverage'],
+                           #     min_reads=self.xp.fracture['min_reads'], 
+                           #     prioritize_length=priority,
+                           #     method=self.xp.fracture['assembly_method'],  
+                           #     )
+                            .with_columns(pl.lit(self.xp.target_sample).alias('sample_id'))
+                        )
+                        self.logger.critical(f"{chi}")
+                        (
+                                chi
+                            #.collect(streaming=True)
+                            .write_parquet(out_file)
+                        )
+                        self.logger.critical(f"{(pl.read_parquet(out_file).get_column('length')==0).mean():.2%} failed")
                 
                 return StepResults(
                         results={'xp': self.xp,
