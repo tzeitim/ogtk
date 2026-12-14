@@ -56,6 +56,30 @@ Update 2026-12-14: the togepi WIP is now committed on branch
 | wexac sessions | **Not audited.** No SSH access from `togepi`. | Unknown. See step 0. |
 | rogtk | Not cloned on `togepi`. Remote last push 2026-10-16. Local clones on wexac unknown. | Unknown. |
 
+### 1.5b wexac audit (2026-12-14, from the wexac session)
+Clones under `/home/projects/nyosef/pedro/src` (search of Collaboration* dirs incomplete):
+| Clone | State | Action proposed |
+|---|---|---|
+| `src/ogtk` | `feat/pe_1mer_cassette`, 4 unpushed fracture commits (1mer cassette type, plug_cassiopeia raise, extension exit status, parse_contigs int_anchor2 strip); 33 behind `bayes` | Push branch |
+| `src/ogtk` stash@{0} "docs fork" | api_ext/core/types: trim_with_anchors, lazy api_ext | Push as `wip/2026-12-14-wexac-stash-0` |
+| `src/ogtk` stash@{1} | core.py per-UMI sub-index assembly hack | Push as `wip/2026-12-14-wexac-stash-1` |
+| `src/ff/ogtk` | old master; only `/home/labs` to `/home/projects` path edits | Push as `wip/2026-12-14-wexac-ff-ogtk` |
+| `src/rogtk` | at tag v0.1.22 (487d842); untracked `DYNAMIC_ANCHORS_TASK.md`; 6 permission-only stashes | Push note only |
+| `src/rogtk-bam-improve` | worktree, 2 untracked benchmark scripts | Push scripts |
+| `src/ff/rogtk` | clean | None |
+
+All wexac fracture envs (cas11, cass, ogtkk) load one editable rogtk build that equals v0.1.22.
+
+**rogtk source for the frozen copy: v0.1.25.** v0.1.22 to v0.1.25 changes only
+`lib.rs`, `bam.rs`, `single_fastq.rs`: a compression option, a shared
+`parse_compression` helper with bug fixes, a `fastq_to_parquet` limit fix, and the MIT license.
+Fracture does not pass compression options, so results are the same; the
+equivalence test (step 4.2) confirms it.
+
+**Extra step before step 1:** merge `feat/pe_1mer_cassette` into an integration branch
+on top of `wip/2026-12-14-togepi`, and decide stash-0 / stash-1 (keep or drop).
+Run `git filter-repo` on that integration branch.
+
 ### 1.6 GitHub
 - You are a `member` of yoseflab. Members can create public and private repos there.
 
