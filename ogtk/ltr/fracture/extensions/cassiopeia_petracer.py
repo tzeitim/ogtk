@@ -794,12 +794,15 @@ def plug_cassiopeia(
     # only the truly artificial pandas-index leftovers ('index', 'level_0')
     # and keep 'readName' as legitimate data; diagonal_relaxed fills nulls in
     # partitions that don't have it.
-    if res:
-        drop_cols = ('index', 'level_0')
-        res = [df.drop([c for c in drop_cols if c in df.columns]) for df in res]
-        alleles_pl = pl.concat(res, how='diagonal_relaxed')
-    else:
-        alleles_pl = pl.DataFrame()
+    if not res:
+        raise ValueError(
+            "plug_cassiopeia: no molecules left to align after filtering. "
+            f"none_mod_skipped={nones}, filter_metrics={filter_metrics}. "
+            "Check fracture min_reads and the intBC whitelist thresholds."
+        )
+    drop_cols = ('index', 'level_0')
+    res = [df.drop([c for c in drop_cols if c in df.columns]) for df in res]
+    alleles_pl = pl.concat(res, how='diagonal_relaxed')
 
     return StepResults(
             results={
@@ -876,7 +879,7 @@ def parse_contigs(
         ldf
         .pp.extract_intbc(int_anchor1, int_anchor2, seq_col='contig')
         .with_columns(
-            pl.col('contig').str.replace(f'.*{int_anchor2}', '').alias('contig')
+            pl.col('contig').str.replace(f'^.*?{int_anchor2}', '').alias('contig')
         )
     )
     
@@ -890,6 +893,7 @@ def generate_refs_from_fasta(refs_fasta_path: str|Path, anchor1: str, anchor2: s
     """ Given a FASTA file with references it generates a trimmed version of the cassettes for aligment
 
     Supports FASTA headers in multiple formats:
+    - ">1mer" → mod_1mer
     - ">5mer" → mod_5mer
     - ">v5mer_xxx" → mod_5mer
     - ">10mer" → mod_10mer
@@ -935,6 +939,7 @@ CASSETTE_END_MARKER = "_CASSETTE_END_"
 TARGET_ORDER = ["RNF2", "HEK3", "EMX1"]  # Order within each triplet
 
 CASSETTE_CONFIGS = {
+    "1mer": {"n_metas": 0, "n_targets": 3},
     "5mer": {"n_metas": 4, "n_targets": 12},
     "10mer": {"n_metas": 9, "n_targets": 27},
     "20mer": {"n_metas": 19, "n_targets": 57},
@@ -959,7 +964,7 @@ def filter_segment_types_for_cassette(
     Args:
         segment_types: DataFrame with start_meta, end_meta, count columns
         metas: DataFrame with feature column (META01, META02, etc.)
-        cassette_type: One of "5mer", "10mer", "20mer"
+        cassette_type: One of "1mer", "5mer", "10mer", "20mer"
         min_freq_threshold: Minimum frequency (0-1) for an unexpected meta to be kept.
                            Default 0.7 (70%). Set to 1.0 to strictly filter.
         total_molecules: Total number of molecules for frequency calculation.
