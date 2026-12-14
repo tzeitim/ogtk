@@ -319,7 +319,7 @@ def qc_masks(adata,
     fg.ax.set(xlabel='UMIs', ylabel='Density', yticks=[])
     fg.ax.axvline(x=properly_sampled_min_cell_total, color='darkgreen')
     fg.ax.axvline(x=properly_sampled_max_cell_total, color='crimson')
-    fg.ax.set_xlim((100, 1e5))
+    fg.ax.set_xlim((1, properly_sampled_max_cell_total*1.5))
     fg.ax.set_title(f'{sample_name}')
     fg.savefig(f'{adata_workdir}/{sample_name}_umi_dplot.png')
 
@@ -328,7 +328,8 @@ def qc_masks(adata,
     fg.ax.set(xlabel='UMIs', ylabel='Density', yticks=[])
     fg.ax.axvline(x=properly_sampled_min_cell_total, color='darkgreen')
     fg.ax.axvline(x=properly_sampled_max_cell_total, color='crimson')
-    fg.ax.set_xlim((100, 1e5))
+
+    fg.ax.set_xlim((1, properly_sampled_max_cell_total * 1.5))
     fg.ax.set_xscale('log')
     fg.ax.set_title(f'{sample_name} x-log')
     fg.savefig(f'{adata_workdir}/{sample_name}_umi_dlogplot.png')
@@ -469,7 +470,7 @@ def analyze_related_genes(
     suspect_gene_modules_pl = (
             pl_var
             #.filter(pl.col('suspect_module'))
-            .groupby(['lateral_genes_module'])
+            .group_by(['lateral_genes_module'])
             .agg(pl.col('gene_name'))
             .with_columns(pl.col('gene_name').list.join(", "))
             .sort('lateral_genes_module')
@@ -568,7 +569,7 @@ def analyze_related_genes(
                 (pl.col('suspect_module')) &
                 (pl.col('lateral_genes_module')>=0))
            .sort('lateral_genes_module')
-           .groupby('lateral_genes_module', maintain_order=True).apply(lambda x: heatmap_mod(x))
+           .group_by('lateral_genes_module', maintain_order=True).map_groups(lambda x: heatmap_mod(x))
      )
 
     if grid:
@@ -699,7 +700,7 @@ def invoque_mc(adata,
     metacells.write_h5ad(ofn_meta_cells)
 
     metadata_df= return_metadata(adata).filter(pl.col('metacell_name')!="Outliers").rename({'metacell_name':'metacell'})
-    metadata_df.write_csv(ofn_metadata, separator = '\t', has_header=True)
+    metadata_df.write_csv(ofn_metadata, separator = '\t', include_header=True)
 
     outliers = adata[adata.obs['metacell_name'] == 'Outliers',:].copy()
     outliers.layers['deviant_folds'] = outliers.layers['deviant_fold']
@@ -989,44 +990,44 @@ def return_metadata(adata_scs: AnnData)-> pl.DataFrame:
     batches = obs['sample_id'].unique()
 
     metadata = (obs.sort('metacell_name')
-                .groupby(['metacell_name', 'mc_size'], maintain_order=True)
+                .group_by(['metacell_name', 'mc_size'], maintain_order=True)
                 .agg(
-                    [pl.col('total_umis').mean().prefix('mean_'), 
-                     pl.col('total_umis').median().prefix('median_'),
+                    [pl.col('total_umis').mean().name.prefix('mean_'), 
+                     pl.col('total_umis').median().name.prefix('median_'),
                      ])
     )
    
     metadata = (metadata.lazy()
             .join(
                 obs.pivot(
-                    index='metacell_name', 
-                    columns='sample_id',
-                    values='total_umis', 
-                    aggregate_function=pl.Expr.sum(pl.col('total_umis')).log10())
+                    index='metacell_name',
+                    on='sample_id',
+                    values='total_umis',
+                    aggregate_function=pl.element().sum().log10())
                     .rename(dict([(batch,f'{batch}_umis') for batch in batches]))
                     .lazy(),
 
               left_on='metacell_name',
               right_on='metacell_name',
               how ='left')
-            
+
             .join(
                 obs.pivot(
-                    index='metacell_name', 
-                    columns='sample_id',
-                    values='cbc', 
-                    aggregate_function=pl.Expr.count(pl.col('metacell_name')))
+                    index='metacell_name',
+                    on='sample_id',
+                    values='cbc',
+                    aggregate_function=pl.element().count())
                     .rename(dict([(batch,f'{batch}_cells') for batch in batches]))
                     .lazy(),
               left_on='metacell_name',
               right_on='metacell_name',
               how ='left')
-            
+
             .join(
                 obs.pivot(
-                    index='metacell_name', 
-                    columns='sample_id',
-                    values='batch_pc', 
+                    index='metacell_name',
+                    on='sample_id',
+                    values='batch_pc',
                     aggregate_function='first')
                     .rename(dict([(batch,f'{batch}_pc') for batch in batches]))
                     .lazy(),
