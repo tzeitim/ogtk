@@ -233,7 +233,7 @@ class Pipeline:
         try:
             self.logger.step("Assemblying molecules")
 
-            required_params = ['umi_len', 'anchor_ont']
+            required_params = ['umi_len', 'anchor_ont', 'start_anchor', 'end_anchor']
 
             for param in required_params:
                 if param not in vars(self.xp):
@@ -259,6 +259,9 @@ class Pipeline:
                             start_min_coverage=self.xp.fracture['start_min_coverage'],
                             min_reads=self.xp.fracture['min_reads'], 
                             prioritize_length=priority,
+                            method=self.xp.fracture['assembly_method'],
+                            start_anchor=self.xp.start_anchor,
+                            end_anchor=self.xp.end_anchor,
                             )
                         .with_columns(pl.lit(self.xp.target_sample).alias('sample_id'))
                     )

@@ -61,28 +61,24 @@ class PlPipeline:
                          min_length: int | None = None,
                          export_graphs: bool = False,
                          prioritize_length: bool = False,
-                         min_reads: int = 100) -> pl.DataFrame:
-        """Optimize assembly parameters for sequences with given anchors.
-        
-        Args:
-            start_k: Initial k-mer size for graph construction
-            start_min_coverage: Initial minimum k-mer coverage threshold
-            method: Assembly method ('compression' or 'shortest_path')
-            start_anchor: Start sequence anchor for shortest_path method
-            end_anchor: End sequence anchor for shortest_path method
-            min_length: Minimum contig length to return
-            export_graphs: Whether to export graph visualization files
-            prioritize_length: Optimize for length over anchor presence
-            min_reads: Minimum number of reads to attempt assembly
-            
-        Returns:
-            DataFrame with assembly results including contig sequences and parameters
-        """
+                         min_reads: int = 100,
+                          trim_with_anchors: bool = True) -> pl.DataFrame:
+        if trim_with_anchors and start_anchor is None and end_anchor is None:
+            raise ValueError("start_anchor or end_anchor sequences must be provided to trim reads")
+
+        if not trim_with_anchors:
+            start_pattern = end_pattern = "IMPOSSIBLE"
+        else:
+            start_pattern = f'^.*{start_anchor}'
+            end_pattern = f'{end_anchor}.*$'
+
         return (
             self._df
-             .with_columns(pl.col('r2_seq').str.replace(f'^.*{start_anchor}', start_anchor))
-             .with_columns(pl.col('r2_seq').str.replace(f'{end_anchor}.*$', end_anchor))
+            .lazy()
+             .with_columns(pl.col('r2_seq').str.replace(start_pattern, start_anchor))
+             .with_columns(pl.col('r2_seq').str.replace(end_pattern, end_anchor))
             .filter(pl.col('reads') > min_reads)
+            .collect()
             .group_by(['umi']).agg(
                 rogtk.optimize_assembly(
                     expr=pl.col('r2_seq'),
@@ -110,24 +106,6 @@ class PlPipeline:
                     export_graphs: bool = False,
                     only_largest: bool = True,
                     prefix: str | None = None) -> pl.DataFrame:
-        """Assemble sequences for a specific UMI using de Bruijn graphs.
-        
-        Args:
-            target_umi: UMI sequence to assemble
-            k: K-mer size for graph construction (used if auto_k=False)
-            min_coverage: Minimum k-mer coverage threshold
-            method: Assembly method ('compression' or 'shortest_path')
-            start_anchor: Start sequence anchor for shortest_path method
-            end_anchor: End sequence anchor for shortest_path method
-            min_length: Minimum contig length to return
-            auto_k: Automatically estimate optimal k-mer size
-            export_graphs: Whether to export graph visualization files
-            only_largest: Return only the largest contig
-            prefix: Prefix for output files
-            
-        Returns:
-            DataFrame with assembly results per UMI
-        """
         return (
             self._df
             .filter(pl.col('umi')==target_umi)
@@ -165,27 +143,6 @@ class PlPipeline:
                              export_graphs: bool = False,
                              auto_k: bool = False,
                              prefix: str | None = None) -> pl.DataFrame:
-        """Run sequence assembly across ranges of k-mer size and coverage parameters.
-        
-        Args:
-            target_umi: UMI sequence to assemble
-            k_start: Starting k-mer size
-            k_end: Ending k-mer size
-            k_step: Step size for k-mer iteration
-            cov_start: Starting minimum coverage
-            cov_end: Ending minimum coverage  
-            cov_step: Step size for coverage iteration
-            method: Assembly method ('compression' or 'shortest_path')
-            start_anchor: Start sequence anchor for shortest_path method
-            end_anchor: End sequence anchor for shortest_path method
-            min_length: Minimum contig length to return
-            export_graphs: Whether to export graph visualization files
-            auto_k: Automatically estimate optimal k-mer size
-            prefix: Prefix for output files
-            
-        Returns:
-            DataFrame with assembly results for each parameter combination
-        """
         return (
             self._df
             .filter(pl.col('umi')==target_umi)
