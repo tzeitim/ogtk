@@ -1,0 +1,3035 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 1600 4500"
+   font-family="'Helvetica Neue', Arial, sans-serif"
+   version="1.1"
+   id="svg257"
+   sodipodi:docname="slides_merged.svg"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview257"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="0.56710762"
+     inkscape:cx="760.87851"
+     inkscape:cy="4015.1109"
+     inkscape:window-width="1512"
+     inkscape:window-height="921"
+     inkscape:window-x="0"
+     inkscape:window-y="33"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="g257" />
+  <defs
+     id="defs5">
+    <marker
+       id="arrow"
+       viewBox="0 0 10 10"
+       refX="9"
+       refY="5"
+       markerWidth="9"
+       markerHeight="9"
+       orient="auto-start-reverse">
+      <path
+         d="M0,0 L10,5 L0,10 z"
+         fill="#333"
+         id="path1" />
+    </marker>
+    <marker
+       id="arrowRed"
+       viewBox="0 0 10 10"
+       refX="9"
+       refY="5"
+       markerWidth="9"
+       markerHeight="9"
+       orient="auto-start-reverse">
+      <path
+         d="M0,0 L10,5 L0,10 z"
+         fill="#b71c1c"
+         id="path2" />
+    </marker>
+    <marker
+       id="arrowGreen"
+       viewBox="0 0 10 10"
+       refX="9"
+       refY="5"
+       markerWidth="9"
+       markerHeight="9"
+       orient="auto-start-reverse">
+      <path
+         d="M0,0 L10,5 L0,10 z"
+         fill="#1b5e20"
+         id="path3" />
+    </marker>
+    <marker
+       id="arrowMini"
+       viewBox="0 0 10 10"
+       refX="9"
+       refY="5"
+       markerWidth="5"
+       markerHeight="5"
+       orient="auto-start-reverse">
+      <path
+         d="M0,0 L10,5 L0,10 z"
+         fill="#2e7d32"
+         id="path4" />
+    </marker>
+    <linearGradient
+       id="bg"
+       x1="0"
+       x2="0"
+       y1="0"
+       y2="1">
+      <stop
+         offset="0"
+         stop-color="#fafafa"
+         id="stop4" />
+      <stop
+         offset="1"
+         stop-color="#eeeeee"
+         id="stop5" />
+    </linearGradient>
+    <style
+       id="style5">
+      .title        { font-size: 40px; font-weight: 700; fill: #1a237e; }
+      .subtitle     { font-size: 20px; fill: #555; font-style: italic; }
+      .zone         { font-size: 22px; font-weight: 700; fill: #0d47a1; }
+      .body         { font-size: 18px; fill: #333; }
+      .small        { font-size: 14px; fill: #555; }
+
+      .s2 .mono     { font-family: 'Menlo','Monaco',monospace; font-size: 18px; fill: #111; }
+      .s2 .mono-sm  { font-family: 'Menlo','Monaco',monospace; font-size: 14px; fill: #111; }
+      .s1 .mono,
+      .s3 .mono,
+      .s4 .mono,
+      .s5 .mono     { font-family: 'Menlo','Monaco',monospace; font-size: 16px; fill: #111; }
+      .s1 .mono-sm,
+      .s3 .mono-sm,
+      .s4 .mono-sm,
+      .s5 .mono-sm  { font-family: 'Menlo','Monaco',monospace; font-size: 13px; fill: #111; }
+    </style>
+  </defs>
+  <!-- ============================================================
+       PANEL 1 · Why filter the intBC first? — before / after
+       ============================================================ -->
+  <g
+     class="s1"
+     id="g70">
+    <rect
+       x="20"
+       y="20"
+       width="1560"
+       height="860"
+       rx="14"
+       fill="url(#bg)"
+       stroke="#90a4ae"
+       id="rect5" />
+    <text
+       x="50"
+       y="72"
+       class="title"
+       id="text5">Why filter the intBC first? — before / after</text>
+    <text
+       x="50"
+       y="100"
+       class="subtitle"
+       id="text6">Without an upstream intBC filter, chimeric UMIs (PCR artifacts merging two molecules) silently corrupted every downstream step. Same input UMI, both pipelines:</text>
+    <!-- Divider between sides -->
+    <line
+       x1="795"
+       y1="140"
+       x2="795"
+       y2="860"
+       stroke="#90a4ae"
+       stroke-dasharray="6,4"
+       stroke-width="1"
+       id="line6" />
+    <!-- ============ LEFT · BEFORE ============ -->
+    <rect
+       x="50"
+       y="140"
+       width="720"
+       height="48"
+       rx="8"
+       fill="#ffcdd2"
+       stroke="#c62828"
+       stroke-width="1.4"
+       id="rect6" />
+    <text
+       x="410"
+       y="173"
+       text-anchor="middle"
+       class="zone"
+       fill="#b71c1c"
+       id="text7">Before — no intBC filter (old pipeline)</text>
+    <text
+       x="70"
+       y="218"
+       class="body"
+       id="text8">All reads under a UMI are pooled into assembly — regardless of which intBC they came from.</text>
+    <!-- UMI hub -->
+    <circle
+       cx="130"
+       cy="340"
+       r="34"
+       fill="#ede7f6"
+       stroke="#5e35b1"
+       stroke-width="2"
+       id="circle8" />
+    <text
+       x="130"
+       y="336"
+       text-anchor="middle"
+       class="small"
+       fill="#4527a0"
+       font-weight="700"
+       id="text9">UMI</text>
+    <text
+       x="130"
+       y="352"
+       text-anchor="middle"
+       class="small"
+       fill="#4527a0"
+       id="text10">chimera</text>
+    <!-- 5 reads — 3 orange, 2 pink -->
+    <g
+       id="g20">
+      <line
+         x1="163"
+         y1="321"
+         x2="215"
+         y2="260"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line10" />
+      <rect
+         x="215"
+         y="248"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect10" />
+      <rect
+         x="260"
+         y="248"
+         width="50"
+         height="24"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect11" />
+      <text
+         x="225"
+         y="265"
+         class="mono-sm"
+         fill="#555"
+         id="text11">r1</text>
+      <text
+         x="285"
+         y="265"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text12">X</text>
+      <line
+         x1="164"
+         y1="331"
+         x2="215"
+         y2="296"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line12" />
+      <rect
+         x="215"
+         y="284"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect12" />
+      <rect
+         x="260"
+         y="284"
+         width="50"
+         height="24"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect13" />
+      <text
+         x="225"
+         y="301"
+         class="mono-sm"
+         fill="#555"
+         id="text13">r2</text>
+      <text
+         x="285"
+         y="301"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text14">X</text>
+      <line
+         x1="164"
+         y1="341"
+         x2="215"
+         y2="332"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line14" />
+      <rect
+         x="215"
+         y="320"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect14" />
+      <rect
+         x="260"
+         y="320"
+         width="50"
+         height="24"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect15" />
+      <text
+         x="225"
+         y="337"
+         class="mono-sm"
+         fill="#555"
+         id="text15">r3</text>
+      <text
+         x="285"
+         y="337"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text16">X</text>
+      <line
+         x1="164"
+         y1="351"
+         x2="215"
+         y2="368"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line16" />
+      <rect
+         x="215"
+         y="356"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect16" />
+      <rect
+         x="260"
+         y="356"
+         width="50"
+         height="24"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         stroke-width="1.4"
+         id="rect17" />
+      <text
+         x="225"
+         y="373"
+         class="mono-sm"
+         fill="#555"
+         id="text17">r4</text>
+      <text
+         x="285"
+         y="373"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text18">Y</text>
+      <line
+         x1="163"
+         y1="361"
+         x2="215"
+         y2="404"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line18" />
+      <rect
+         x="215"
+         y="392"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect18" />
+      <rect
+         x="260"
+         y="392"
+         width="50"
+         height="24"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         stroke-width="1.4"
+         id="rect19" />
+      <text
+         x="225"
+         y="409"
+         class="mono-sm"
+         fill="#555"
+         id="text19">r5</text>
+      <text
+         x="285"
+         y="409"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text20">Y</text>
+    </g>
+    <!-- intBC legend -->
+    <g
+       id="g23">
+      <rect
+         x="425"
+         y="290"
+         width="20"
+         height="16"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         id="rect20" />
+      <text
+         x="452"
+         y="303"
+         class="small"
+         id="text21">intBC X — intBC X</text>
+      <rect
+         x="425"
+         y="362"
+         width="20"
+         height="16"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         id="rect21" />
+      <text
+         x="452"
+         y="375"
+         class="small"
+         id="text22">intBC Y — intBC Y</text>
+      <text
+         x="452"
+         y="400"
+         class="small"
+         fill="#c62828"
+         font-style="italic"
+         id="text23">both feed assembly together</text>
+    </g>
+    <!-- Arrow down "→ assembly" -->
+    <path
+       d="M 305 440 L 305 484"
+       stroke="#b71c1c"
+       stroke-width="2.4"
+       fill="none"
+       marker-end="url(#arrowRed)"
+       id="path23" />
+    <text
+       x="320"
+       y="470"
+       class="small"
+       fill="#b71c1c"
+       id="text24">all 5 reads → assembly</text>
+    <!-- Assembly output: mosaic consensus -->
+    <text
+       x="70"
+       y="516"
+       class="body"
+       id="text25">Assembly output:</text>
+    <g
+       id="g27">
+      <rect
+         x="70"
+         y="528"
+         width="240"
+         height="44"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect25" />
+      <rect
+         x="310"
+         y="528"
+         width="230"
+         height="44"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         stroke-width="1.4"
+         id="rect26" />
+      <text
+         x="190"
+         y="556"
+         text-anchor="middle"
+         class="mono"
+         id="text26">molecule X bases</text>
+      <text
+         x="425"
+         y="556"
+         text-anchor="middle"
+         class="mono"
+         id="text27">molecule Y bases</text>
+    </g>
+    <text
+       x="555"
+       y="556"
+       class="body"
+       fill="#b71c1c"
+       font-weight="700"
+       id="text28">✗ mosaic</text>
+    <text
+       x="70"
+       y="602"
+       class="body"
+       id="text29">Consequence: a contig that is <tspan
+   font-weight="700"
+   id="tspan28">neither molecule's real sequence.</tspan></text>
+    <!-- ============ RIGHT · AFTER ============ -->
+    <rect
+       x="830"
+       y="140"
+       width="720"
+       height="48"
+       rx="8"
+       fill="#c8e6c9"
+       stroke="#2e7d32"
+       stroke-width="1.4"
+       id="rect35" />
+    <text
+       x="1190"
+       y="173"
+       text-anchor="middle"
+       class="zone"
+       fill="#1b5e20"
+       id="text36">After — intBC-gated (current pipeline)</text>
+    <text
+       x="850"
+       y="218"
+       class="body"
+       id="text37">Call the intBC on every read first. Gate assembly on the dominant-intBC vote.</text>
+    <!-- UMI hub -->
+    <circle
+       cx="910"
+       cy="340"
+       r="34"
+       fill="#ede7f6"
+       stroke="#5e35b1"
+       stroke-width="2"
+       id="circle37" />
+    <text
+       x="910"
+       y="336"
+       text-anchor="middle"
+       class="small"
+       fill="#4527a0"
+       font-weight="700"
+       id="text38">UMI</text>
+    <text
+       x="910"
+       y="352"
+       text-anchor="middle"
+       class="small"
+       fill="#4527a0"
+       id="text39">same input</text>
+    <!-- same 5 reads, but filter marks 3 ✓ and 2 ✗ -->
+    <g
+       id="g54">
+      <line
+         x1="943"
+         y1="321"
+         x2="995"
+         y2="260"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line39" />
+      <rect
+         x="995"
+         y="248"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect39" />
+      <rect
+         x="1040"
+         y="248"
+         width="50"
+         height="24"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect40" />
+      <text
+         x="1005"
+         y="265"
+         class="mono-sm"
+         fill="#555"
+         id="text40">r1</text>
+      <text
+         x="1065"
+         y="265"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text41">X</text>
+      <text
+         x="1145"
+         y="265"
+         class="mono-sm"
+         fill="#2e7d32"
+         font-weight="700"
+         id="text42">✓</text>
+      <line
+         x1="944"
+         y1="331"
+         x2="995"
+         y2="296"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line42" />
+      <rect
+         x="995"
+         y="284"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect42" />
+      <rect
+         x="1040"
+         y="284"
+         width="50"
+         height="24"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect43" />
+      <text
+         x="1005"
+         y="301"
+         class="mono-sm"
+         fill="#555"
+         id="text43">r2</text>
+      <text
+         x="1065"
+         y="301"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text44">X</text>
+      <text
+         x="1145"
+         y="301"
+         class="mono-sm"
+         fill="#2e7d32"
+         font-weight="700"
+         id="text45">✓</text>
+      <line
+         x1="944"
+         y1="341"
+         x2="995"
+         y2="332"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line45" />
+      <rect
+         x="995"
+         y="320"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect45" />
+      <rect
+         x="1040"
+         y="320"
+         width="50"
+         height="24"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect46" />
+      <text
+         x="1005"
+         y="337"
+         class="mono-sm"
+         fill="#555"
+         id="text46">r3</text>
+      <text
+         x="1065"
+         y="337"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text47">X</text>
+      <text
+         x="1145"
+         y="337"
+         class="mono-sm"
+         fill="#2e7d32"
+         font-weight="700"
+         id="text48">✓</text>
+      <line
+         x1="944"
+         y1="351"
+         x2="995"
+         y2="368"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line48" />
+      <rect
+         x="995"
+         y="356"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         stroke-dasharray="4,2"
+         opacity="0.55"
+         id="rect48" />
+      <rect
+         x="1040"
+         y="356"
+         width="50"
+         height="24"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         stroke-width="1.4"
+         opacity="0.55"
+         id="rect49" />
+      <text
+         x="1005"
+         y="373"
+         class="mono-sm"
+         fill="#999"
+         id="text49">r4</text>
+      <text
+         x="1065"
+         y="373"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         fill="#880e4f"
+         id="text50">Y</text>
+      <text
+         x="1145"
+         y="373"
+         class="mono-sm"
+         fill="#c62828"
+         font-weight="700"
+         id="text51">✗</text>
+      <line
+         x1="943"
+         y1="361"
+         x2="995"
+         y2="404"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line51" />
+      <rect
+         x="995"
+         y="392"
+         width="180"
+         height="24"
+         rx="3"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         stroke-dasharray="4,2"
+         opacity="0.55"
+         id="rect51" />
+      <rect
+         x="1040"
+         y="392"
+         width="50"
+         height="24"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         stroke-width="1.4"
+         opacity="0.55"
+         id="rect52" />
+      <text
+         x="1005"
+         y="409"
+         class="mono-sm"
+         fill="#999"
+         id="text52">r5</text>
+      <text
+         x="1065"
+         y="409"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         fill="#880e4f"
+         id="text53">Y</text>
+      <text
+         x="1145"
+         y="409"
+         class="mono-sm"
+         fill="#c62828"
+         font-weight="700"
+         id="text54">✗</text>
+    </g>
+    <g
+       id="g59">
+      <text
+         x="1205"
+         y="270"
+         class="small"
+         fill="#2e7d32"
+         font-weight="700"
+         id="text55">vote:</text>
+      <text
+         x="1205"
+         y="292"
+         class="small"
+         id="text56">X × 3  ← dominant</text>
+      <text
+         x="1205"
+         y="314"
+         class="small"
+         id="text57">Y × 2  ← minority, drop</text>
+      <text
+         x="1205"
+         y="355"
+         class="small"
+         fill="#2e7d32"
+         font-style="italic"
+         id="text58">(if no dominant →</text>
+      <text
+         x="1205"
+         y="375"
+         class="small"
+         fill="#2e7d32"
+         font-style="italic"
+         id="text59"> whole UMI dropped)</text>
+    </g>
+    <!-- Arrow down -->
+    <path
+       d="M 1085 440 L 1085 484"
+       stroke="#1b5e20"
+       stroke-width="2.4"
+       fill="none"
+       marker-end="url(#arrowGreen)"
+       id="path59" />
+    <text
+       x="1100"
+       y="470"
+       class="small"
+       fill="#1b5e20"
+       id="text60">only 3 clean reads → assembly</text>
+    <!-- Clean consensus -->
+    <text
+       x="850"
+       y="516"
+       class="body"
+       id="text61">Assembly output:</text>
+    <g
+       id="g62">
+      <rect
+         x="850"
+         y="528"
+         width="470"
+         height="44"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect61" />
+      <text
+         x="1085"
+         y="556"
+         text-anchor="middle"
+         class="mono"
+         id="text62">molecule X consensus</text>
+    </g>
+    <text
+       x="1335"
+       y="556"
+       class="body"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text63">✓ clean</text>
+    <text
+       x="850"
+       y="602"
+       class="body"
+       id="text64">Consequence: the contig is <tspan
+   font-weight="700"
+   id="tspan63">molecule X's real sequence.</tspan></text>
+  </g>
+  <!-- ============================================================
+       PANEL 2 · Per-UMI consensus (how the filter works)
+       ============================================================ -->
+  <g
+     class="s2"
+     transform="translate(0, 900)"
+     id="g114">
+    <rect
+       x="20"
+       y="20"
+       width="1560"
+       height="860"
+       rx="14"
+       fill="url(#bg)"
+       stroke="#90a4ae"
+       id="rect70" />
+    <text
+       x="50"
+       y="72"
+       class="title"
+       id="text71">Per-UMI consensus — one molecule, one barcode</text>
+    <text
+       x="50"
+       y="100"
+       class="subtitle"
+       id="text72">Reads from one UMI should agree on the intBC; sequencing errors disagree. Majority vote recovers the truth — if the majority is strong.</text>
+    <text
+       x="60"
+       y="160"
+       class="zone"
+       id="text73">1 · what we see</text>
+    <text
+       x="60"
+       y="188"
+       class="body"
+       id="text74">One UMI = one physical molecule,</text>
+    <text
+       x="60"
+       y="212"
+       class="body"
+       id="text75">sequenced many times over.</text>
+    <circle
+       cx="130"
+       cy="340"
+       r="36"
+       fill="#ede7f6"
+       stroke="#5e35b1"
+       stroke-width="2.2"
+       id="circle75" />
+    <text
+       x="130"
+       y="333"
+       text-anchor="middle"
+       class="small"
+       fill="#4527a0"
+       font-weight="700"
+       id="text76">UMI</text>
+    <text
+       x="130"
+       y="352"
+       text-anchor="middle"
+       class="small"
+       fill="#4527a0"
+       id="text77">1 molecule</text>
+    <g
+       id="g87">
+      <line
+         x1="164"
+         y1="322"
+         x2="240"
+         y2="262"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line77" />
+      <rect
+         x="240"
+         y="250"
+         width="240"
+         height="26"
+         rx="4"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect77" />
+      <rect
+         x="350"
+         y="250"
+         width="110"
+         height="26"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect78" />
+      <text
+         x="252"
+         y="268"
+         class="mono-sm"
+         fill="#555"
+         id="text78">read 1</text>
+      <text
+         x="405"
+         y="268"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text79">ACGTTG</text>
+      <line
+         x1="164"
+         y1="332"
+         x2="240"
+         y2="300"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line79" />
+      <rect
+         x="240"
+         y="288"
+         width="240"
+         height="26"
+         rx="4"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect79" />
+      <rect
+         x="350"
+         y="288"
+         width="110"
+         height="26"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect80" />
+      <text
+         x="252"
+         y="306"
+         class="mono-sm"
+         fill="#555"
+         id="text80">read 2</text>
+      <text
+         x="405"
+         y="306"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text81">ACGTTG</text>
+      <line
+         x1="164"
+         y1="340"
+         x2="240"
+         y2="338"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line81" />
+      <rect
+         x="240"
+         y="326"
+         width="240"
+         height="26"
+         rx="4"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect81" />
+      <rect
+         x="350"
+         y="326"
+         width="110"
+         height="26"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         stroke-width="1.4"
+         id="rect82" />
+      <text
+         x="252"
+         y="344"
+         class="mono-sm"
+         fill="#555"
+         id="text82">read 3</text>
+      <text
+         x="405"
+         y="344"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text83">ACGTTG</text>
+      <line
+         x1="164"
+         y1="348"
+         x2="240"
+         y2="376"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line83" />
+      <rect
+         x="240"
+         y="364"
+         width="240"
+         height="26"
+         rx="4"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect83" />
+      <rect
+         x="350"
+         y="364"
+         width="110"
+         height="26"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         stroke-width="1.4"
+         id="rect84" />
+      <text
+         x="252"
+         y="382"
+         class="mono-sm"
+         fill="#555"
+         id="text84">read 4</text>
+      <text
+         x="405"
+         y="382"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text85">TTGACC</text>
+      <line
+         x1="164"
+         y1="356"
+         x2="240"
+         y2="414"
+         stroke="#9575cd"
+         stroke-width="1.6"
+         id="line85" />
+      <rect
+         x="240"
+         y="402"
+         width="240"
+         height="26"
+         rx="4"
+         fill="#ffffff"
+         stroke="#b0bec5"
+         id="rect85" />
+      <rect
+         x="350"
+         y="402"
+         width="110"
+         height="26"
+         fill="#eeeeee"
+         stroke="#9e9e9e"
+         stroke-dasharray="5,3"
+         id="rect86" />
+      <text
+         x="252"
+         y="420"
+         class="mono-sm"
+         fill="#555"
+         id="text86">read 5</text>
+      <text
+         x="405"
+         y="420"
+         text-anchor="middle"
+         class="mono"
+         fill="#777"
+         id="text87">unreadable</text>
+    </g>
+    <text
+       x="60"
+       y="476"
+       class="small"
+       id="text88">noise → disagreement across reads of the same molecule</text>
+    <path
+       d="M 510 338 L 590 338"
+       stroke="#333"
+       stroke-width="2.4"
+       fill="none"
+       marker-end="url(#arrow)"
+       id="path88" />
+    <text
+       x="620"
+       y="160"
+       class="zone"
+       id="text89">2 · vote, with a confidence gate</text>
+    <text
+       x="620"
+       y="188"
+       class="body"
+       id="text90">Count candidates. Commit only if the</text>
+    <text
+       x="620"
+       y="212"
+       class="body"
+       id="text91">winner dominates the vote.</text>
+    <g
+       id="g97">
+      <rect
+         x="640"
+         y="250"
+         width="28"
+         height="120"
+         fill="#ffe0b2"
+         stroke="#fb8c00"
+         id="rect91" />
+      <text
+         x="654"
+         y="390"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text92">ACGTTG</text>
+      <text
+         x="654"
+         y="408"
+         text-anchor="middle"
+         class="body"
+         id="text93">× 3</text>
+      <rect
+         x="700"
+         y="330"
+         width="28"
+         height="40"
+         fill="#f8bbd0"
+         stroke="#c2185b"
+         id="rect93" />
+      <text
+         x="714"
+         y="390"
+         text-anchor="middle"
+         class="mono-sm"
+         font-weight="700"
+         id="text94">TTGACC</text>
+      <text
+         x="714"
+         y="408"
+         text-anchor="middle"
+         class="body"
+         id="text95">× 1</text>
+      <rect
+         x="760"
+         y="350"
+         width="28"
+         height="20"
+         fill="#eeeeee"
+         stroke="#9e9e9e"
+         stroke-dasharray="3,2"
+         id="rect95" />
+      <text
+         x="774"
+         y="390"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#777"
+         id="text96">null</text>
+      <text
+         x="774"
+         y="408"
+         text-anchor="middle"
+         class="body"
+         fill="#777"
+         id="text97">× 1</text>
+      <line
+         x1="630"
+         y1="370"
+         x2="800"
+         y2="370"
+         stroke="#455a64"
+         stroke-width="1.5"
+         id="line97" />
+    </g>
+    <rect
+       x="840"
+       y="244"
+       width="280"
+       height="190"
+       rx="10"
+       fill="#ffffff"
+       stroke="#455a64"
+       stroke-width="1.4"
+       id="rect97" />
+    <text
+       x="980"
+       y="274"
+       text-anchor="middle"
+       class="zone"
+       fill="#455a64"
+       id="text98">confidence gate</text>
+    <text
+       x="860"
+       y="308"
+       class="body"
+       id="text99">winner share</text>
+    <text
+       x="860"
+       y="336"
+       class="mono"
+       font-weight="700"
+       id="text100">3 / (3+1) = 75 %</text>
+    <text
+       x="860"
+       y="374"
+       class="body"
+       id="text101">threshold τ</text>
+    <text
+       x="860"
+       y="402"
+       class="mono"
+       font-weight="700"
+       id="text102">≥ 60 %</text>
+    <text
+       x="980"
+       y="428"
+       text-anchor="middle"
+       class="mono"
+       fill="#2e7d32"
+       font-weight="700"
+       id="text103">PASS ✓</text>
+    <path
+       d="M 1135 338 L 1215 338"
+       stroke="#333"
+       stroke-width="2.4"
+       fill="none"
+       marker-end="url(#arrow)"
+       id="path103" />
+    <text
+       x="1240"
+       y="160"
+       class="zone"
+       id="text104">3 · trust the agreers</text>
+    <text
+       x="1240"
+       y="188"
+       class="body"
+       id="text105">Assign the winner to the UMI.</text>
+    <text
+       x="1240"
+       y="212"
+       class="body"
+       id="text106">Keep only the reads that voted for it.</text>
+    <rect
+       x="1240"
+       y="240"
+       width="300"
+       height="64"
+       rx="8"
+       fill="#e8f5e9"
+       stroke="#2e7d32"
+       stroke-width="1.6"
+       id="rect106" />
+    <text
+       x="1390"
+       y="266"
+       text-anchor="middle"
+       class="body"
+       fill="#1b5e20"
+       id="text107">assigned intBC of this UMI</text>
+    <text
+       x="1390"
+       y="294"
+       text-anchor="middle"
+       class="mono"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text108">ACGTTG</text>
+    <g
+       font-size="16"
+       id="g113">
+      <text
+         x="1240"
+         y="338"
+         class="body"
+         id="text109">r1  <tspan
+   fill="#2e7d32"
+   font-weight="700"
+   id="tspan108">✓ kept</tspan></text>
+      <text
+         x="1240"
+         y="362"
+         class="body"
+         id="text110">r2  <tspan
+   fill="#2e7d32"
+   font-weight="700"
+   id="tspan109">✓ kept</tspan></text>
+      <text
+         x="1240"
+         y="386"
+         class="body"
+         id="text111">r3  <tspan
+   fill="#2e7d32"
+   font-weight="700"
+   id="tspan110">✓ kept</tspan></text>
+      <text
+         x="1240"
+         y="410"
+         class="body"
+         id="text112">r4  <tspan
+   fill="#c62828"
+   font-weight="700"
+   id="tspan111">✗ dissents</tspan></text>
+      <text
+         x="1240"
+         y="434"
+         class="body"
+         id="text113">r5  <tspan
+   fill="#c62828"
+   font-weight="700"
+   id="tspan112">✗ unreadable</tspan></text>
+    </g>
+  </g>
+  <!-- ============================================================
+       PANEL 3 · Divide at conserved landmarks
+       ============================================================ -->
+  <g
+     class="s3"
+     transform="translate(0, 1800)"
+     id="g154">
+    <rect
+       x="20"
+       y="20"
+       width="1560"
+       height="860"
+       rx="14"
+       fill="url(#bg)"
+       stroke="#90a4ae"
+       id="rect114" />
+    <text
+       x="50"
+       y="72"
+       class="title"
+       id="text114">Divide at conserved landmarks</text>
+    <text
+       x="50"
+       y="100"
+       class="subtitle"
+       id="text115">A long cassette carries several independently-edited sites. Short, conserved landmarks split the hard long problem into several easy short ones.</text>
+    <text
+       x="50"
+       y="158"
+       class="zone"
+       id="text116">1 · one long cassette, several editable sites</text>
+    <text
+       x="50"
+       y="184"
+       class="body"
+       id="text117">The landmarks are fixed 20-bp sequences that occur between every pair of adjacent sites.</text>
+    <g
+       id="g126">
+      <rect
+         x="100"
+         y="210"
+         width="110"
+         height="56"
+         fill="#cfd8dc"
+         stroke="#455a64"
+         stroke-width="1.6"
+         id="rect117" />
+      <text
+         x="155"
+         y="244"
+         text-anchor="middle"
+         class="mono"
+         id="text118">start</text>
+      <rect
+         x="210"
+         y="210"
+         width="200"
+         height="56"
+         fill="#fffde7"
+         stroke="#bdbdbd"
+         id="rect118" />
+      <text
+         x="310"
+         y="244"
+         text-anchor="middle"
+         class="small"
+         fill="#7a6f00"
+         font-style="italic"
+         id="text119">editable site A</text>
+      <rect
+         x="410"
+         y="210"
+         width="100"
+         height="56"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect119" />
+      <text
+         x="460"
+         y="244"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text120">▲</text>
+      <rect
+         x="510"
+         y="210"
+         width="200"
+         height="56"
+         fill="#fffde7"
+         stroke="#bdbdbd"
+         id="rect120" />
+      <text
+         x="610"
+         y="244"
+         text-anchor="middle"
+         class="small"
+         fill="#7a6f00"
+         font-style="italic"
+         id="text121">editable site B</text>
+      <rect
+         x="710"
+         y="210"
+         width="100"
+         height="56"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect121" />
+      <text
+         x="760"
+         y="244"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text122">▲</text>
+      <rect
+         x="810"
+         y="210"
+         width="200"
+         height="56"
+         fill="#fffde7"
+         stroke="#bdbdbd"
+         id="rect122" />
+      <text
+         x="910"
+         y="244"
+         text-anchor="middle"
+         class="small"
+         fill="#7a6f00"
+         font-style="italic"
+         id="text123">editable site C</text>
+      <rect
+         x="1010"
+         y="210"
+         width="100"
+         height="56"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect123" />
+      <text
+         x="1060"
+         y="244"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text124">▲</text>
+      <rect
+         x="1110"
+         y="210"
+         width="200"
+         height="56"
+         fill="#fffde7"
+         stroke="#bdbdbd"
+         id="rect124" />
+      <text
+         x="1210"
+         y="244"
+         text-anchor="middle"
+         class="small"
+         fill="#7a6f00"
+         font-style="italic"
+         id="text125">editable site D</text>
+      <rect
+         x="1310"
+         y="210"
+         width="110"
+         height="56"
+         fill="#cfd8dc"
+         stroke="#455a64"
+         stroke-width="1.6"
+         id="rect125" />
+      <text
+         x="1365"
+         y="244"
+         text-anchor="middle"
+         class="mono"
+         id="text126">end</text>
+    </g>
+    <text
+       x="460"
+       y="294"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text127">META L1</text>
+    <text
+       x="760"
+       y="294"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text128">META L2</text>
+    <text
+       x="1060"
+       y="294"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text129">META L3</text>
+    <g
+       stroke="#81c784"
+       stroke-dasharray="4,3"
+       stroke-width="1"
+       opacity="0.6"
+       id="g136">
+      <line
+         x1="100"
+         y1="300"
+         x2="100"
+         y2="600"
+         id="line129" />
+      <line
+         x1="410"
+         y1="300"
+         x2="410"
+         y2="600"
+         id="line130" />
+      <line
+         x1="510"
+         y1="300"
+         x2="510"
+         y2="600"
+         id="line131" />
+      <line
+         x1="710"
+         y1="300"
+         x2="710"
+         y2="600"
+         id="line132" />
+      <line
+         x1="810"
+         y1="300"
+         x2="810"
+         y2="600"
+         id="line133" />
+      <line
+         x1="1010"
+         y1="300"
+         x2="1010"
+         y2="600"
+         id="line134" />
+      <line
+         x1="1110"
+         y1="300"
+         x2="1110"
+         y2="600"
+         id="line135" />
+      <line
+         x1="1420"
+         y1="300"
+         x2="1420"
+         y2="600"
+         id="line136" />
+    </g>
+    <text
+       x="50"
+       y="336"
+       class="zone"
+       id="text136">2 · cut at each landmark — but keep the landmark on both sides</text>
+    <text
+       x="50"
+       y="362"
+       class="body"
+       id="text137">Each piece inherits its <tspan
+   font-weight="700"
+   id="tspan136">two flanking landmarks</tspan>. That redundancy is what lets us re-join later.</text>
+    <g
+       id="g140">
+      <rect
+         x="100"
+         y="390"
+         width="310"
+         height="42"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect137" />
+      <rect
+         x="410"
+         y="390"
+         width="100"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect138" />
+      <text
+         x="255"
+         y="416"
+         text-anchor="middle"
+         class="mono"
+         id="text138">start … site A</text>
+      <text
+         x="460"
+         y="416"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text139">▲ L1</text>
+      <text
+         x="520"
+         y="416"
+         class="body"
+         id="text140">piece 1</text>
+    </g>
+    <g
+       id="g145">
+      <rect
+         x="410"
+         y="440"
+         width="100"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect140" />
+      <rect
+         x="510"
+         y="440"
+         width="200"
+         height="42"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect141" />
+      <rect
+         x="710"
+         y="440"
+         width="100"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect142" />
+      <text
+         x="460"
+         y="466"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text142">▲ L1</text>
+      <text
+         x="610"
+         y="466"
+         text-anchor="middle"
+         class="mono"
+         id="text143">site B</text>
+      <text
+         x="760"
+         y="466"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text144">▲ L2</text>
+      <text
+         x="820"
+         y="466"
+         class="body"
+         id="text145">piece 2</text>
+    </g>
+    <g
+       id="g150">
+      <rect
+         x="710"
+         y="490"
+         width="100"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect145" />
+      <rect
+         x="810"
+         y="490"
+         width="200"
+         height="42"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect146" />
+      <rect
+         x="1010"
+         y="490"
+         width="100"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect147" />
+      <text
+         x="760"
+         y="516"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text147">▲ L2</text>
+      <text
+         x="910"
+         y="516"
+         text-anchor="middle"
+         class="mono"
+         id="text148">site C</text>
+      <text
+         x="1060"
+         y="516"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text149">▲ L3</text>
+      <text
+         x="1120"
+         y="516"
+         class="body"
+         id="text150">piece 3</text>
+    </g>
+    <g
+       id="g153">
+      <rect
+         x="1010"
+         y="540"
+         width="100"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect150" />
+      <rect
+         x="1110"
+         y="540"
+         width="310"
+         height="42"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect151" />
+      <text
+         x="1060"
+         y="566"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text151">▲ L3</text>
+      <text
+         x="1265"
+         y="566"
+         text-anchor="middle"
+         class="mono"
+         id="text152">site D … end</text>
+      <text
+         x="1444.797"
+         y="567.76331"
+         class="body"
+         id="text153">piece 4</text>
+    </g>
+  </g>
+  <!-- ============================================================
+       PANEL 4 · Per-segment k-mer assembly
+       ============================================================ -->
+  <g
+     class="s4"
+     transform="translate(0, 2700)"
+     id="g204">
+    <rect
+       x="20"
+       y="20"
+       width="1560"
+       height="860"
+       rx="14"
+       fill="url(#bg)"
+       stroke="#90a4ae"
+       id="rect154" />
+    <text
+       x="50"
+       y="72"
+       class="title"
+       id="text154">Per-segment assembly — noisy reads into one consensus</text>
+    <text
+       x="50"
+       y="100"
+       class="subtitle"
+       id="text155">Each piece is covered by many reads from the same molecule. Real sequence recurs across reads; sequencing errors appear in exactly one.</text>
+    <text
+       x="50"
+       y="158"
+       class="zone"
+       id="text156">1 · same piece, many reads</text>
+    <g
+       font-family="'Menlo','Monaco',monospace"
+       font-size="13"
+       id="g162">
+      <text
+         x="25"
+         y="242"
+         fill="#555"
+         id="text158">r1</text>
+      <text
+         x="25"
+         y="284"
+         fill="#555"
+         id="text159">r2</text>
+      <text
+         x="25"
+         y="326"
+         fill="#555"
+         id="text160">r3</text>
+      <text
+         x="25"
+         y="368"
+         fill="#555"
+         id="text161">r4</text>
+      <text
+         x="25"
+         y="410"
+         fill="#555"
+         id="text162">r5</text>
+    </g>
+    <g
+       id="g163">
+      <rect
+         x="60"
+         y="222"
+         width="400"
+         height="30"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1"
+         id="rect162" />
+    </g>
+    <g
+       id="g164">
+      <rect
+         x="60"
+         y="264"
+         width="400"
+         height="30"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1"
+         id="rect163" />
+      <rect
+         x="120"
+         y="264"
+         width="20"
+         height="30"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.2"
+         id="rect164" />
+      <text
+         x="130"
+         y="283"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#b71c1c"
+         font-weight="700"
+         id="text164">✗</text>
+    </g>
+    <g
+       id="g166">
+      <rect
+         x="60"
+         y="306"
+         width="400"
+         height="30"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1"
+         id="rect165" />
+      <rect
+         x="220"
+         y="306"
+         width="20"
+         height="30"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.2"
+         id="rect166" />
+      <text
+         x="230"
+         y="325"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#b71c1c"
+         font-weight="700"
+         id="text166">✗</text>
+    </g>
+    <g
+       id="g168">
+      <rect
+         x="60"
+         y="348"
+         width="400"
+         height="30"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1"
+         id="rect167" />
+      <rect
+         x="320"
+         y="348"
+         width="20"
+         height="30"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.2"
+         id="rect168" />
+      <text
+         x="330"
+         y="367"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#b71c1c"
+         font-weight="700"
+         id="text168">✗</text>
+    </g>
+    <g
+       id="g170">
+      <rect
+         x="60"
+         y="390"
+         width="400"
+         height="30"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1"
+         id="rect169" />
+      <rect
+         x="400"
+         y="390"
+         width="20"
+         height="30"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.2"
+         id="rect170" />
+      <text
+         x="410"
+         y="409"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#b71c1c"
+         font-weight="700"
+         id="text170">✗</text>
+    </g>
+    <text
+       x="60"
+       y="452"
+       class="small"
+       id="text171">each <tspan
+   fill="#c62828"
+   font-weight="700"
+   id="tspan170">✗</tspan> is a random sequencing error — different read, different position</text>
+    <path
+       d="M 495 310 L 565 310"
+       stroke="#333"
+       stroke-width="2.4"
+       fill="none"
+       marker-end="url(#arrow)"
+       id="path171" />
+    <text
+       x="580"
+       y="158"
+       class="zone"
+       id="text172">2 · count k-mers across all reads</text>
+    <text
+       x="790"
+       y="226"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text174">frequent k-mers — the main chain</text>
+    <g
+       id="g186">
+      <rect
+         x="580"
+         y="240"
+         width="62"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         id="rect174" />
+      <text
+         x="611"
+         y="266"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text175">ACGT</text>
+      <text
+         x="611"
+         y="300"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#1b5e20"
+         id="text176">×5</text>
+      <line
+         x1="642"
+         y1="261"
+         x2="656"
+         y2="261"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         marker-end="url(#arrowMini)"
+         id="line176" />
+      <rect
+         x="656"
+         y="240"
+         width="62"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         id="rect176" />
+      <text
+         x="687"
+         y="266"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text177">CGTA</text>
+      <text
+         x="687"
+         y="300"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#1b5e20"
+         id="text178">×4</text>
+      <line
+         x1="718"
+         y1="261"
+         x2="732"
+         y2="261"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         marker-end="url(#arrowMini)"
+         id="line178" />
+      <rect
+         x="732"
+         y="240"
+         width="62"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         id="rect178" />
+      <text
+         x="763"
+         y="266"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text179">GTAG</text>
+      <text
+         x="763"
+         y="300"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#1b5e20"
+         id="text180">×5</text>
+      <line
+         x1="794"
+         y1="261"
+         x2="808"
+         y2="261"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         marker-end="url(#arrowMini)"
+         id="line180" />
+      <rect
+         x="808"
+         y="240"
+         width="62"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         id="rect180" />
+      <text
+         x="839"
+         y="266"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text181">TAGC</text>
+      <text
+         x="839"
+         y="300"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#1b5e20"
+         id="text182">×4</text>
+      <line
+         x1="870"
+         y1="261"
+         x2="884"
+         y2="261"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         marker-end="url(#arrowMini)"
+         id="line182" />
+      <rect
+         x="884"
+         y="240"
+         width="62"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         id="rect182" />
+      <text
+         x="915"
+         y="266"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text183">AGCT</text>
+      <text
+         x="915"
+         y="300"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#1b5e20"
+         id="text184">×5</text>
+      <line
+         x1="946"
+         y1="261"
+         x2="960"
+         y2="261"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         marker-end="url(#arrowMini)"
+         id="line184" />
+      <rect
+         x="960"
+         y="240"
+         width="62"
+         height="42"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="1.6"
+         id="rect184" />
+      <text
+         x="991"
+         y="266"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text185">GCTA</text>
+      <text
+         x="991"
+         y="300"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#1b5e20"
+         id="text186">×4</text>
+    </g>
+    <g
+       id="g188">
+      <path
+         d="M 687 282 C 687 328, 690 328, 690 372"
+         stroke="#c62828"
+         stroke-width="1.4"
+         stroke-dasharray="4,3"
+         fill="none"
+         id="path186" />
+      <rect
+         x="656"
+         y="372"
+         width="62"
+         height="36"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.4"
+         id="rect186" />
+      <text
+         x="687"
+         y="395"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         fill="#b71c1c"
+         id="text187">CGxA</text>
+      <text
+         x="687"
+         y="428"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#c62828"
+         id="text188">×1</text>
+    </g>
+    <g
+       id="g190">
+      <path
+         d="M 839 282 C 839 328, 842 328, 842 372"
+         stroke="#c62828"
+         stroke-width="1.4"
+         stroke-dasharray="4,3"
+         fill="none"
+         id="path188" />
+      <rect
+         x="808"
+         y="372"
+         width="62"
+         height="36"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.4"
+         id="rect188" />
+      <text
+         x="839"
+         y="395"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         fill="#b71c1c"
+         id="text189">TAxC</text>
+      <text
+         x="839"
+         y="428"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#c62828"
+         id="text190">×1</text>
+    </g>
+    <g
+       id="g192">
+      <path
+         d="M 991 282 C 991 328, 994 328, 994 372"
+         stroke="#c62828"
+         stroke-width="1.4"
+         stroke-dasharray="4,3"
+         fill="none"
+         id="path190" />
+      <rect
+         x="960"
+         y="372"
+         width="62"
+         height="36"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.4"
+         id="rect190" />
+      <text
+         x="991"
+         y="395"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         fill="#b71c1c"
+         id="text191">GCxA</text>
+      <text
+         x="991"
+         y="428"
+         text-anchor="middle"
+         class="mono-sm"
+         fill="#c62828"
+         id="text192">×1</text>
+    </g>
+    <text
+       x="790"
+       y="462"
+       text-anchor="middle"
+       class="small"
+       fill="#c62828"
+       font-weight="700"
+       id="text193">singletons — sequencing errors, discarded</text>
+    <text
+       x="580"
+       y="498"
+       class="small"
+       id="text194">consecutive k-mers overlap by <tspan
+   class="mono"
+   id="tspan193">k − 1</tspan> bases → threading them reconstructs the original sequence</text>
+    <path
+       d="M 1055 310 L 1125 310"
+       stroke="#333"
+       stroke-width="2.4"
+       fill="none"
+       marker-end="url(#arrow)"
+       id="path194" />
+    <text
+       x="1140"
+       y="158"
+       class="zone"
+       id="text195">3 · traverse the main chain</text>
+    <text
+       x="1345"
+       y="258"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text198">assembled piece</text>
+    <g
+       id="g202">
+      <rect
+         x="1140"
+         y="270"
+         width="60"
+         height="56"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect198" />
+      <rect
+         x="1200"
+         y="270"
+         width="290"
+         height="56"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect199" />
+      <rect
+         x="1490"
+         y="270"
+         width="60"
+         height="56"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect200" />
+      <text
+         x="1170"
+         y="302"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text200">▲</text>
+      <text
+         x="1345"
+         y="302"
+         text-anchor="middle"
+         class="mono"
+         id="text201">consensus body</text>
+      <text
+         x="1520"
+         y="302"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text202">▲</text>
+    </g>
+    <text
+       x="1345"
+       y="355"
+       text-anchor="middle"
+       class="small"
+       id="text203">(flanking landmarks preserved from segmentation)</text>
+    <text
+       x="1345"
+       y="400"
+       text-anchor="middle"
+       class="body"
+       font-style="italic"
+       fill="#0d47a1"
+       id="text204">→ fed into stitching (next)</text>
+  </g>
+  <!-- ============================================================
+       PANEL 5 · Re-join on shared landmarks
+       ============================================================ -->
+  <g
+     class="s5"
+     transform="translate(0, 3600)"
+     id="g257">
+    <rect
+       x="20"
+       y="20"
+       width="1560"
+       height="860"
+       rx="14"
+       fill="url(#bg)"
+       stroke="#90a4ae"
+       id="rect204" />
+    <text
+       x="50"
+       y="72"
+       class="title"
+       id="text205">Re-join on shared landmarks</text>
+    <text
+       x="50"
+       y="100"
+       class="subtitle"
+       id="text206">Adjacent pieces share one landmark by construction.</text>
+    <text
+       x="50"
+       y="158"
+       class="zone"
+       id="text207">1 · the assembled pieces, each with two landmark endpoints</text>
+    <text
+       x="50"
+       y="184"
+       class="body"
+       id="text208">Pieces come in already ordered by the identity of their shared landmarks.</text>
+    <g
+       id="g210">
+      <rect
+         x="50"
+         y="210"
+         width="220"
+         height="46"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect208" />
+      <rect
+         x="270"
+         y="210"
+         width="80"
+         height="46"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect209" />
+      <text
+         x="160"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         id="text209">start … A</text>
+      <text
+         x="310"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text210">▲ L1</text>
+    </g>
+    <g
+       id="g214">
+      <rect
+         x="410"
+         y="210"
+         width="80"
+         height="46"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect210" />
+      <rect
+         x="490"
+         y="210"
+         width="160"
+         height="46"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect211" />
+      <rect
+         x="650"
+         y="210"
+         width="80"
+         height="46"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect212" />
+      <text
+         x="450"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text212">▲ L1</text>
+      <text
+         x="570"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         id="text213">B</text>
+      <text
+         x="690"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text214">▲ L2</text>
+    </g>
+    <g
+       id="g218">
+      <rect
+         x="790"
+         y="210"
+         width="80"
+         height="46"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect214" />
+      <rect
+         x="870"
+         y="210"
+         width="160"
+         height="46"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect215" />
+      <rect
+         x="1030"
+         y="210"
+         width="80"
+         height="46"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect216" />
+      <text
+         x="830"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text216">▲ L2</text>
+      <text
+         x="950"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         id="text217">C</text>
+      <text
+         x="1070"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text218">▲ L3</text>
+    </g>
+    <g
+       id="g220">
+      <rect
+         x="1170"
+         y="210"
+         width="80"
+         height="46"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect218" />
+      <rect
+         x="1250"
+         y="210"
+         width="290"
+         height="46"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect219" />
+      <text
+         x="1210"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text219">▲ L3</text>
+      <text
+         x="1395"
+         y="239"
+         text-anchor="middle"
+         class="mono"
+         id="text220">D … end</text>
+    </g>
+    <g
+       fill="none"
+       stroke="#2e7d32"
+       stroke-width="2"
+       stroke-dasharray="5,3"
+       opacity="0.85"
+       id="g222">
+      <path
+         d="M 310 266  C 330 310, 430 310, 450 266"
+         id="path220" />
+      <path
+         d="M 690 266  C 710 310, 810 310, 830 266"
+         id="path221" />
+      <path
+         d="M 1070 266  C 1090 310, 1190 310, 1210 266"
+         id="path222" />
+    </g>
+    <text
+       x="380"
+       y="322"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text222">L1 = L1</text>
+    <text
+       x="760"
+       y="322"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text223">L2 = L2</text>
+    <text
+       x="1140"
+       y="322"
+       text-anchor="middle"
+       class="small"
+       fill="#1b5e20"
+       font-weight="700"
+       id="text224">L3 = L3</text>
+    <text
+       x="50"
+       y="380"
+       class="zone"
+       id="text225">2 · drop one copy of each shared landmark</text>
+    <text
+       x="50"
+       y="406"
+       class="body"
+       id="text226">The landmark exists twice across each pair of adjacent pieces. Keep only one.</text>
+    <g
+       id="g238">
+      <rect
+         x="50"
+         y="432"
+         width="220"
+         height="40"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect226" />
+      <rect
+         x="270"
+         y="432"
+         width="80"
+         height="40"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect227" />
+      <text
+         x="160"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         id="text227">start … A</text>
+      <text
+         x="310"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text228">▲ L1</text>
+      <rect
+         x="410"
+         y="432"
+         width="80"
+         height="40"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.6"
+         id="rect228" />
+      <rect
+         x="490"
+         y="432"
+         width="160"
+         height="40"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect229" />
+      <rect
+         x="650"
+         y="432"
+         width="80"
+         height="40"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect230" />
+      <text
+         x="450"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         fill="#b71c1c"
+         font-weight="700"
+         id="text230">− L1</text>
+      <text
+         x="570"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         id="text231">B</text>
+      <text
+         x="690"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text232">▲ L2</text>
+      <rect
+         x="790"
+         y="432"
+         width="80"
+         height="40"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.6"
+         id="rect232" />
+      <rect
+         x="870"
+         y="432"
+         width="160"
+         height="40"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect233" />
+      <rect
+         x="1030"
+         y="432"
+         width="80"
+         height="40"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect234" />
+      <text
+         x="830"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         fill="#b71c1c"
+         font-weight="700"
+         id="text234">− L2</text>
+      <text
+         x="950"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         id="text235">C</text>
+      <text
+         x="1070"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text236">▲ L3</text>
+      <rect
+         x="1170"
+         y="432"
+         width="80"
+         height="40"
+         fill="#ef9a9a"
+         stroke="#c62828"
+         stroke-width="1.6"
+         id="rect236" />
+      <rect
+         x="1250"
+         y="432"
+         width="290"
+         height="40"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect237" />
+      <text
+         x="1210"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         fill="#b71c1c"
+         font-weight="700"
+         id="text237">− L3</text>
+      <text
+         x="1395"
+         y="458"
+         text-anchor="middle"
+         class="mono"
+         id="text238">D … end</text>
+    </g>
+    <path
+       d="M 795 500 L 795 542"
+       stroke="#333"
+       stroke-width="2.4"
+       fill="none"
+       marker-end="url(#arrow)"
+       id="path238" />
+    <text
+       x="810"
+       y="527"
+       class="small"
+       id="text239">concatenate</text>
+    <text
+       x="50"
+       y="576"
+       class="zone"
+       id="text240">3 · the reconstructed cassette</text>
+    <g
+       id="g256">
+      <rect
+         x="50"
+         y="600"
+         width="110"
+         height="52"
+         fill="#cfd8dc"
+         stroke="#455a64"
+         stroke-width="1.6"
+         id="rect240" />
+      <rect
+         x="160"
+         y="600"
+         width="200"
+         height="52"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect241" />
+      <rect
+         x="360"
+         y="600"
+         width="100"
+         height="52"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect242" />
+      <rect
+         x="460"
+         y="600"
+         width="200"
+         height="52"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect243" />
+      <rect
+         x="660"
+         y="600"
+         width="100"
+         height="52"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect244" />
+      <rect
+         x="760"
+         y="600"
+         width="200"
+         height="52"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect245" />
+      <rect
+         x="960"
+         y="600"
+         width="100"
+         height="52"
+         fill="#c8e6c9"
+         stroke="#2e7d32"
+         stroke-width="2"
+         id="rect246" />
+      <rect
+         x="1060"
+         y="600"
+         width="200"
+         height="52"
+         fill="#b3e5fc"
+         stroke="#01579b"
+         stroke-width="1.4"
+         id="rect247" />
+      <rect
+         x="1260"
+         y="600"
+         width="110"
+         height="52"
+         fill="#cfd8dc"
+         stroke="#455a64"
+         stroke-width="1.6"
+         id="rect248" />
+      <text
+         x="105"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         id="text248">start</text>
+      <text
+         x="260"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         id="text249">A</text>
+      <text
+         x="410"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text250">▲ L1</text>
+      <text
+         x="560"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         id="text251">B</text>
+      <text
+         x="710"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text252">▲ L2</text>
+      <text
+         x="860"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         id="text253">C</text>
+      <text
+         x="1010"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         font-weight="700"
+         id="text254">▲ L3</text>
+      <text
+         x="1160"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         id="text255">D</text>
+      <text
+         x="1315"
+         y="632"
+         text-anchor="middle"
+         class="mono"
+         id="text256">end</text>
+    </g>
+    <text
+       x="710"
+       y="678"
+       text-anchor="middle"
+       class="small"
+       fill="#2e7d32"
+       font-weight="700"
+       id="text257">— one contig per UMI, identical in layout to the source cassette —</text>
+  </g>
+</svg>
