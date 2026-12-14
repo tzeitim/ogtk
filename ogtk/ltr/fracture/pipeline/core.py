@@ -1300,17 +1300,111 @@ class Pipeline:
             len(self.xp.start_anchor) if hasattr(self.xp, 'start_anchor') and self.xp.start_anchor else None
         )
         stitch_group_cols = ['sbc', 'umi'] if 'sbc' in assembled_filtered.columns else ['umi']
-        stitched = assembled_filtered.lazy().pp.stitch_segments(  # type: ignore[attr-defined]
-            metas=metas_df,
-            seq_col='consensus_seq',
-            cassette_start_anchor_len=cassette_start_anchor_len,
-            group_cols=stitch_group_cols,
-        )
-        contigs_df = stitched.rename({'stitched_seq': 'contig'}).collect()
-        contigs_df = contigs_df.with_columns(
-            pl.col('contig').str.len_chars().alias('length'),
-            pl.lit(self.xp.target_sample).alias('sample_id'),
-        )
+        cfg_strategy = str(getattr(self.xp, 'bayes_chimera_contig_strategy', 'hybrid')).lower()
+        cfg_junction_bp = int(getattr(self.xp, 'bayes_chimera_junction_distance_bp', 200))
+        cfg_min_cassette_len = int(getattr(self.xp, 'bayes_chimera_min_cassette_len', 600))
+        cfg_max_cassette_len = int(getattr(self.xp, 'bayes_chimera_max_cassette_len', 1200))
+        cfg_min_metas_present = int(getattr(self.xp, 'bayes_chimera_min_metas_present', 1))
+        cfg_min_seg_agreement = float(getattr(self.xp, 'bayes_chimera_min_segment_agreement', 0.7))
+
+        # Strategy A: pick longest valid read per UMI (preserves per-read length;
+        # bypasses the assembly's per-segment shortest-path collapse).
+        # Used as primary path under 'longest_read' and 'hybrid' strategies.
+        best_reads_df = pl.DataFrame(schema={
+            **{c: pl.String for c in stitch_group_cols},
+            'contig': pl.String,
+            'length': pl.UInt32,
+        })
+        if cfg_strategy in ('longest_read', 'hybrid'):
+            from .segmentation import select_longest_valid_read_per_umi
+            # Attach refined intBC per (cbc, umi) so the function can gate on
+            # intBC consistency. Refined keys are (cbc, umi); reads have both.
+            refined_lookup = (
+                refined
+                .filter(pl.col('intbc_refined').is_not_null())
+                .select(['cbc', 'umi', 'intbc_refined'])
+                .lazy()
+            )
+            survivor_reads_ldf = (
+                pr_ldf
+                .join(survivor_keys.lazy(), on=stitch_group_cols, how='inner')
+                .join(refined_lookup, on=['cbc', 'umi'], how='inner')
+            )
+            best_reads_df = select_longest_valid_read_per_umi(
+                reads_ldf=survivor_reads_ldf,
+                metas=metas_df,
+                cassette_start_anchor=self.xp.start_anchor,
+                cassette_end_anchor=self.xp.end_anchor,
+                group_cols=stitch_group_cols,
+                intbc_col='intbc',
+                intbc_refined_col='intbc_refined',
+                seq_col='r2_seq',
+                min_cassette_len=cfg_min_cassette_len,
+                max_cassette_len=cfg_max_cassette_len,
+                min_metas_present=cfg_min_metas_present,
+                assembled_segments_df=assembled_filtered,
+                min_segment_agreement=cfg_min_seg_agreement,
+                logger=self.logger,
+            ).with_columns(pl.lit(self.xp.target_sample).alias('sample_id'))
+
+        # Strategy B: validated stitch over surviving UMIs (de-noised per-segment
+        # consensus, may be much shorter than per-read length).
+        # Used as primary under 'validated_stitch', and as fallback under 'hybrid'
+        # for UMIs where no read passed the validity checks.
+        if cfg_strategy == 'longest_read':
+            contigs_df = best_reads_df
+        else:
+            if cfg_strategy == 'hybrid':
+                # Stitch only the UMIs that didn't get a best-read contig.
+                fallback_keys = (
+                    survivor_keys
+                    .join(best_reads_df.select(stitch_group_cols), on=stitch_group_cols, how='anti')
+                )
+                self.logger.info(
+                    f"[chimera_filter] hybrid: {best_reads_df.height:,} UMIs from longest-read; "
+                    f"{fallback_keys.height:,} UMIs falling back to validated stitch"
+                )
+                stitch_assembled = (
+                    pl.scan_parquet(asm_path)
+                    .join(fallback_keys.lazy(), on=stitch_group_cols, how='inner')
+                    .collect()
+                )
+            else:  # 'validated_stitch'
+                stitch_assembled = assembled_filtered
+
+            if stitch_assembled.height > 0:
+                reads_for_validation = (
+                    pr_ldf
+                    .join(stitch_assembled.lazy().select(stitch_group_cols).unique(),
+                          on=stitch_group_cols, how='inner')
+                    .select(list(stitch_group_cols) + ['r2_seq'])
+                )
+                stitched = stitch_assembled.lazy().pp.stitch_segments(  # type: ignore[attr-defined]
+                    metas=metas_df,
+                    seq_col='consensus_seq',
+                    cassette_start_anchor_len=cassette_start_anchor_len,
+                    group_cols=stitch_group_cols,
+                    validate_with_reads=reads_for_validation,
+                    reads_seq_col='r2_seq',
+                    junction_distance_bp=cfg_junction_bp,
+                )
+                stitched_df = stitched.rename({'stitched_seq': 'contig'}).collect()
+                stitched_df = stitched_df.with_columns(
+                    pl.col('contig').str.len_chars().cast(pl.UInt32).alias('length'),
+                    pl.lit(self.xp.target_sample).alias('sample_id'),
+                )
+            else:
+                stitched_df = pl.DataFrame(schema={
+                    **{c: pl.String for c in stitch_group_cols},
+                    'contig': pl.String,
+                    'length': pl.UInt32,
+                    'sample_id': pl.String,
+                })
+
+            if cfg_strategy == 'hybrid':
+                contigs_df = pl.concat([best_reads_df, stitched_df], how='vertical_relaxed')
+            else:
+                contigs_df = stitched_df
 
         # Attach per-UMI read count so downstream consumers (cassiopeia_petracer)
         # see the same schema as the standard fracture output.

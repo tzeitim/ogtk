@@ -43,6 +43,12 @@ class FractureXp(Xp):
     bayes_chimera_vmf_threshold: float       # drop (cell, intBC) pairs below this vmf (default 0.3)
     bayes_chimera_reference_samples: List[str]   # bulk samples to use when BUILDING the reference
     bayes_chimera_reference_min_umis: int    # reproducibility threshold for the reference (default 3)
+    bayes_chimera_junction_distance_bp: int  # max bp between META motifs in a single read to validate a stitch junction (default 200)
+    bayes_chimera_contig_strategy: str       # 'longest_read' | 'validated_stitch' | 'hybrid' (default 'hybrid')
+    bayes_chimera_min_cassette_len: int      # min cassette length for longest-read selection (default 600)
+    bayes_chimera_max_cassette_len: int      # max cassette length for longest-read selection (default 1200)
+    bayes_chimera_min_metas_present: int     # min distinct METAs in a read to count as valid (default 4)
+    bayes_chimera_min_segment_agreement: float  # min fraction of read's segments matching multi-read consensus length (default 0.7)
     # Format configuration for Arrow IPC support
     use_ipc: bool  # Enable Arrow IPC for intermediate files (2-5x faster I/O)
     ipc_for_intermediates: bool  # Use IPC only for intermediates, Parquet for finals
