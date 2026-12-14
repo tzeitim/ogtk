@@ -270,6 +270,9 @@ def stitch_segments(
     seq_col: str = 'consensus_seq',
     cassette_start_anchor_len: int | None = None,
     group_cols: list[str] | None = None,
+    validate_with_reads: pl.LazyFrame | None = None,
+    reads_seq_col: str = 'r2_seq',
+    junction_distance_bp: int = 200,
     logger: Optional[CustomLogger] = None
 ) -> pl.LazyFrame:
     """
@@ -281,6 +284,15 @@ def stitch_segments(
         seq_col: Name of the column containing consensus sequences
         cassette_start_anchor_len: Length of cassette start anchor (for edge segment trimming)
         group_cols: Columns to group by for stitching (default: ['umi'], can include 'sbc')
+        validate_with_reads: Optional LazyFrame of raw reads (must contain group_cols + reads_seq_col).
+            When provided, every junction between two adjacent assembled segments is gated by
+            read evidence: at least one read in the same group must contain BOTH the junction's
+            outer META motifs within junction_distance_bp. Junctions without that evidence break
+            the segment chain; the longest contiguous read-evidenced run survives. When None,
+            falls back to the original behaviour (concatenate all segments, no gating).
+        reads_seq_col: Name of the read sequence column in validate_with_reads.
+        junction_distance_bp: Max bp between two META motifs in a single read for the junction
+            to count as supported.
         logger: Optional logger for debugging
 
     Returns:
@@ -294,12 +306,17 @@ def stitch_segments(
 
     # Build META order map (CASSETTE_START_MARKER gets order -1)
     meta_names = meta_only['feature'].to_list()
+    meta_seqs = dict(zip(meta_only['feature'], meta_only['seq']))
     meta_order = {CASSETTE_START_MARKER: -1}
     meta_order.update({m: i for i, m in enumerate(meta_names)})
 
     if logger:
         logger.info(f"Stitching segments using {len(meta_order)} META order positions")
         logger.info(f"Grouping by: {group_cols}")
+        if validate_with_reads is not None:
+            logger.info(
+                f"Read-evidence validation enabled (junction_distance_bp={junction_distance_bp})"
+            )
 
     # Build sort order expression
     sort_order_expr = pl.lit(None).cast(pl.Int64)
@@ -310,22 +327,405 @@ def stitch_segments(
             .otherwise(sort_order_expr)
         )
 
-    # Trimming: first segment keeps full, others trim META_LEN from start
-    trim_expr = (
-        pl.when(pl.col('sort_order') == pl.col('sort_order').min().over(group_cols))
-        .then(pl.col(seq_col))
-        .otherwise(pl.col(seq_col).str.slice(META_LEN))
+    if validate_with_reads is None:
+        # Original concat-everything behaviour. Trim: first segment keeps full,
+        # others trim META_LEN from start to undo the boundary overlap.
+        trim_expr = (
+            pl.when(pl.col('sort_order') == pl.col('sort_order').min().over(group_cols))
+            .then(pl.col(seq_col))
+            .otherwise(pl.col(seq_col).str.slice(META_LEN))
+        )
+        return (
+            ldf
+            .with_columns(sort_order_expr.alias('sort_order'))
+            .sort(*group_cols, 'sort_order')
+            .with_columns(trim_expr.alias('contribution'))
+            .group_by(group_cols).agg(
+                pl.col('contribution').str.concat('').alias('stitched_seq')
+            )
+        )
+
+    return _stitch_validated(
+        ldf=ldf,
+        reads_ldf=validate_with_reads,
+        seq_col=seq_col,
+        reads_seq_col=reads_seq_col,
+        group_cols=group_cols,
+        meta_seqs=meta_seqs,
+        sort_order_expr=sort_order_expr,
+        junction_distance_bp=junction_distance_bp,
+        logger=logger,
     )
 
-    return (
+
+def _stitch_validated(
+    ldf: pl.LazyFrame,
+    reads_ldf: pl.LazyFrame,
+    seq_col: str,
+    reads_seq_col: str,
+    group_cols: list[str],
+    meta_seqs: dict[str, str],
+    sort_order_expr: pl.Expr,
+    junction_distance_bp: int,
+    logger: Optional[CustomLogger],
+) -> pl.LazyFrame:
+    """Per-group walk through assembled segments. Each junction between two adjacent
+    segments (in META order) is supported iff at least one read in the same group
+    contains both segments' outer META motifs within junction_distance_bp. Unsupported
+    junctions break the chain; emit the longest contiguous supported run.
+    """
+    segments_df = (
         ldf
         .with_columns(sort_order_expr.alias('sort_order'))
         .sort(*group_cols, 'sort_order')
-        .with_columns(trim_expr.alias('contribution'))
-        .group_by(group_cols).agg(
-            pl.col('contribution').str.concat('').alias('stitched_seq')
+        .collect()
+    )
+
+    reads_df = reads_ldf.select(list(group_cols) + [reads_seq_col]).collect()
+    reads_by_group: dict[tuple, list[str]] = {}
+    n_group_cols = len(group_cols)
+    for row in reads_df.iter_rows(named=False):
+        key = tuple(row[:n_group_cols])
+        reads_by_group.setdefault(key, []).append(row[n_group_cols])
+
+    n_groups = 0
+    n_groups_emitted = 0
+    n_groups_no_reads = 0
+    n_segments_kept = 0
+    n_segments_dropped = 0
+    n_junctions_total = 0
+    n_junctions_supported = 0
+
+    out_rows = []
+
+    for group_key, sub in segments_df.group_by(group_cols, maintain_order=False):
+        n_groups += 1
+        if not isinstance(group_key, tuple):
+            group_key = (group_key,)
+        seg_list = sub.sort('sort_order').to_dicts()
+        n_segments = len(seg_list)
+
+        if n_segments == 1:
+            row = {c: group_key[i] for i, c in enumerate(group_cols)}
+            row['stitched_seq'] = seg_list[0][seq_col]
+            out_rows.append(row)
+            n_segments_kept += 1
+            n_groups_emitted += 1
+            continue
+
+        reads = reads_by_group.get(group_key, [])
+        if not reads:
+            n_groups_no_reads += 1
+            continue
+
+        supported: list[bool] = []
+        for i in range(n_segments - 1):
+            seg_a = seg_list[i]
+            seg_b = seg_list[i + 1]
+            n_junctions_total += 1
+            seq_a = meta_seqs.get(seg_a['start_meta'])
+            seq_b = meta_seqs.get(seg_b['end_meta'])
+            if not seq_a or not seq_b:
+                # Cassette-edge boundary: anchor sequence not in meta_seqs map; accept.
+                supported.append(True)
+                n_junctions_supported += 1
+                continue
+            evidenced = False
+            for r in reads:
+                pos_a = r.find(seq_a)
+                if pos_a < 0:
+                    continue
+                pos_b = r.find(seq_b)
+                if pos_b < 0:
+                    continue
+                if abs(pos_b - pos_a) <= junction_distance_bp:
+                    evidenced = True
+                    break
+            supported.append(evidenced)
+            if evidenced:
+                n_junctions_supported += 1
+
+        start, end = _longest_supported_run(supported, n_segments)
+        run_segs = seg_list[start:end]
+        n_segments_kept += len(run_segs)
+        n_segments_dropped += n_segments - len(run_segs)
+
+        # Stitch: first segment full, others trim META_LEN from start to undo overlap.
+        stitched = run_segs[0][seq_col]
+        for s in run_segs[1:]:
+            stitched += s[seq_col][META_LEN:]
+
+        row = {c: group_key[i] for i, c in enumerate(group_cols)}
+        row['stitched_seq'] = stitched
+        out_rows.append(row)
+        n_groups_emitted += 1
+
+    if logger:
+        pct_supp = 100 * n_junctions_supported / max(n_junctions_total, 1)
+        denom = n_segments_kept + n_segments_dropped
+        pct_drop = 100 * n_segments_dropped / max(denom, 1)
+        logger.info(
+            f"Validated stitch: emitted {n_groups_emitted}/{n_groups} groups "
+            f"({n_groups_no_reads} skipped for missing reads); "
+            f"junctions supported {n_junctions_supported}/{n_junctions_total} "
+            f"({pct_supp:.1f}%); segments dropped {n_segments_dropped}/{denom} "
+            f"({pct_drop:.1f}%)"
+        )
+
+    if not out_rows:
+        schema = {c: pl.String for c in group_cols}
+        schema['stitched_seq'] = pl.String
+        return pl.DataFrame(schema=schema).lazy()
+
+    return pl.DataFrame(out_rows).lazy()
+
+
+def _longest_supported_run(supported: list[bool], n_segments: int) -> tuple[int, int]:
+    """Given an array of booleans of length n_segments-1 (one per junction),
+    return [start, end) for the longest contiguous run of segments where every
+    internal junction is supported.
+    """
+    if n_segments <= 1:
+        return (0, n_segments)
+    if not supported:
+        return (0, 1)
+
+    best_len = 1
+    best_start = 0
+    best_end = 1
+    cur_start = 0
+    for i, s in enumerate(supported):
+        if not s:
+            cur_len = (i + 1) - cur_start
+            if cur_len > best_len:
+                best_len = cur_len
+                best_start = cur_start
+                best_end = i + 1
+            cur_start = i + 1
+    cur_len = n_segments - cur_start
+    if cur_len > best_len:
+        best_len = cur_len
+        best_start = cur_start
+        best_end = n_segments
+    return (best_start, best_end)
+
+
+def select_longest_valid_read_per_umi(
+    reads_ldf: pl.LazyFrame,
+    metas: pl.DataFrame,
+    cassette_start_anchor: str,
+    cassette_end_anchor: str,
+    group_cols: list[str] | None = None,
+    intbc_col: str | None = 'intbc',
+    intbc_refined_col: str | None = 'intbc_refined',
+    seq_col: str = 'r2_seq',
+    min_cassette_len: int = 600,
+    max_cassette_len: int = 1200,
+    min_metas_present: int = 1,
+    assembled_segments_df: pl.DataFrame | None = None,
+    min_segment_agreement: float = 0.7,
+    segment_len_tolerance_bp: int = 10,
+    logger: Optional[CustomLogger] = None,
+) -> pl.DataFrame:
+    """Per UMI, pick the longest read passing structural validity (Check 1),
+    META structural sanity (Check 2), and (optionally) per-segment agreement
+    with the multi-read assembled consensus (Check 3). Skips per-UMI
+    assembly entirely.
+
+    Check 1 — structural:
+      - Cassette region between cassette_start_anchor and cassette_end_anchor extractable
+      - Cassette length within [min_cassette_len, max_cassette_len]
+      - When intbc_col and intbc_refined_col are present in reads_ldf:
+        read's intBC matches the refined assignment for that UMI.
+
+    Check 2 — META consistency:
+      - Each META appears at most once in the cassette region (no tandem duplications)
+      - At least min_metas_present distinct METAs present (default 1 — META exact-match
+        is brittle to ONT errors so this is a low floor; the tandem check carries the
+        structural-sanity signal).
+
+    Check 3 — per-segment agreement (only when assembled_segments_df is provided):
+      - Segment the candidate read at META boundaries.
+      - For each (UMI, start_meta, end_meta) segment, compare the candidate's
+        segment length to the multi-read consensus length from assembled_segments_df.
+      - Per-segment agreement = |len_read - len_consensus| <= segment_len_tolerance_bp.
+      - Read passes if (n_agree / n_evaluable_segments) >= min_segment_agreement.
+      - Catches PCR template-switch chimeras (substituted half disagrees with the
+        consensus formed by the UMI's non-chimeric reads).
+
+    Args:
+        reads_ldf: parsed reads LazyFrame; must contain group_cols + seq_col;
+            optionally intbc_col + intbc_refined_col for the intBC consistency gate
+        metas: DataFrame with 'feature', 'seq', and optionally 'kind' columns
+        cassette_start_anchor / cassette_end_anchor: anchor sequences bounding the cassette
+        group_cols: per-UMI key (default ['sbc', 'umi'])
+        intbc_col: column in reads_ldf carrying the per-read extracted intBC
+            (skip the consistency check if missing)
+        intbc_refined_col: column in reads_ldf carrying the refined per-UMI intBC
+            (skip the consistency check if missing)
+        seq_col: read sequence column in reads_ldf
+        min_cassette_len, max_cassette_len: cassette-length bounds
+        min_metas_present: minimum number of distinct METAs the read must hit
+        assembled_segments_df: optional DataFrame with group_cols + ['start_meta',
+            'end_meta', 'consensus_seq'] from the multi-read assembly. When provided,
+            applies Check 3.
+        min_segment_agreement: fraction of evaluable segments that must agree with
+            consensus length to keep a read (default 0.7)
+        segment_len_tolerance_bp: per-segment length-match tolerance (default 10 bp)
+        logger: optional logger
+
+    Returns:
+        DataFrame with columns: group_cols + ['contig', 'length'] (one row per surviving UMI).
+    """
+    if group_cols is None:
+        group_cols = ['sbc', 'umi']
+
+    meta_only = metas.filter(pl.col('kind') == 'META') if 'kind' in metas.columns else metas
+    meta_names = meta_only['feature'].to_list()
+    meta_seqs = dict(zip(meta_only['feature'], meta_only['seq']))
+
+    # Step 1 — trim to cassette region; require both anchors present.
+    work = (
+        reads_ldf
+        .with_columns(
+            pl.col(seq_col)
+                .str.replace(f'^.*{cassette_start_anchor}', cassette_start_anchor)
+                .str.replace(f'{cassette_end_anchor}.*$', cassette_end_anchor)
+                .alias('_cassette')
+        )
+        .filter(
+            pl.col('_cassette').str.contains(cassette_start_anchor, literal=True) &
+            pl.col('_cassette').str.contains(cassette_end_anchor, literal=True)
+        )
+        .with_columns(pl.col('_cassette').str.len_chars().alias('_clen'))
+        .filter(
+            (pl.col('_clen') >= min_cassette_len) &
+            (pl.col('_clen') <= max_cassette_len)
         )
     )
+
+    # Step 2 — intBC consistency (when both columns are available in reads_ldf).
+    schema_names = reads_ldf.collect_schema().names()
+    if intbc_col and intbc_refined_col and intbc_col in schema_names and intbc_refined_col in schema_names:
+        work = work.filter(
+            pl.col(intbc_col).is_not_null() &
+            (pl.col(intbc_col) == pl.col(intbc_refined_col))
+        )
+
+    # Step 3 — per-META count: each META at most once; at least N distinct METAs present.
+    count_exprs = [
+        pl.col('_cassette').str.count_matches(pl.lit(meta_seqs[name])).alias(f'_n_{name}')
+        for name in meta_names
+    ]
+    work = work.with_columns(count_exprs)
+    aberrant_expr = pl.any_horizontal([pl.col(f'_n_{n}') > 1 for n in meta_names])
+    n_present_expr = pl.sum_horizontal([(pl.col(f'_n_{n}') >= 1).cast(pl.UInt32) for n in meta_names])
+    work = work.with_columns(
+        aberrant_expr.alias('_aberrant'),
+        n_present_expr.alias('_n_metas_present'),
+    ).filter(
+        ~pl.col('_aberrant') &
+        (pl.col('_n_metas_present') >= min_metas_present)
+    )
+
+    # Step 3.5 (Check 3) — per-segment agreement with assembled multi-read consensus.
+    # Catches PCR template-switch chimeras: a chimeric read disagrees with the
+    # consensus at the breakpoint and downstream segments.
+    n_pre_check3 = None
+    n_post_check3 = None
+    if assembled_segments_df is not None:
+        # Materialize candidates so we can attach a stable per-row id and
+        # feed segment_by_metas without exploding the lazy graph.
+        cand = work.collect().with_row_index('_rid')
+        n_pre_check3 = cand.height
+        if cand.height == 0:
+            work = cand.lazy()
+        else:
+            cand_for_seg = cand.lazy().select(['_rid'] + list(group_cols) + ['_cassette'])
+            read_segments = segment_by_metas(
+                ldf=cand_for_seg,
+                metas=metas,
+                cassette_start_anchor=cassette_start_anchor,
+                cassette_end_anchor=cassette_end_anchor,
+                seq_col='_cassette',
+                keep_cols=['_rid'] + list(group_cols),
+                logger=None,
+            )
+            asm_lf = (
+                assembled_segments_df.lazy()
+                .select(list(group_cols) + ['start_meta', 'end_meta', 'consensus_seq'])
+            )
+            agreement = (
+                read_segments
+                .join(
+                    asm_lf,
+                    on=list(group_cols) + ['start_meta', 'end_meta'],
+                    how='inner',
+                )
+                .with_columns(
+                    (
+                        (pl.col('segment_seq').str.len_chars().cast(pl.Int64) -
+                         pl.col('consensus_seq').str.len_chars().cast(pl.Int64))
+                        .abs() <= segment_len_tolerance_bp
+                    ).cast(pl.UInt32).alias('_agrees')
+                )
+                .group_by('_rid')
+                .agg(
+                    pl.col('_agrees').sum().alias('_n_agree'),
+                    pl.col('_agrees').count().alias('_n_eval'),
+                )
+                .with_columns(
+                    pl.when(pl.col('_n_eval') > 0)
+                    .then(pl.col('_n_agree') / pl.col('_n_eval'))
+                    .otherwise(pl.lit(0.0))
+                    .alias('_agreement')
+                )
+                .collect()
+            )
+            cand = (
+                cand.join(agreement.select(['_rid', '_agreement', '_n_eval']), on='_rid', how='left')
+                .with_columns(
+                    pl.col('_agreement').fill_null(0.0),
+                    pl.col('_n_eval').fill_null(0),
+                )
+                .filter(
+                    (pl.col('_n_eval') > 0) &
+                    (pl.col('_agreement') >= min_segment_agreement)
+                )
+            )
+            n_post_check3 = cand.height
+            work = cand.lazy()
+
+    # Step 4 — pick longest per UMI.
+    best = (
+        work
+        .sort('_clen', descending=True)
+        .group_by(group_cols)
+        .head(1)
+        .select(
+            list(group_cols) +
+            [pl.col('_cassette').alias('contig'),
+             pl.col('_clen').cast(pl.UInt32).alias('length'),
+             pl.col('_n_metas_present').alias('n_metas')]
+        )
+        .collect()
+    )
+
+    if logger:
+        check3_msg = ''
+        if n_pre_check3 is not None:
+            check3_msg = (
+                f"; Check 3 retained {n_post_check3:,}/{n_pre_check3:,} candidate reads "
+                f"(threshold {min_segment_agreement})"
+            )
+        logger.info(
+            f"select_longest_valid_read: {best.height:,} UMIs assigned a contig; "
+            f"median length {int(best['length'].median()) if best.height else 0} bp, "
+            f"median METAs covered {int(best['n_metas'].median()) if best.height else 0}"
+            f"{check3_msg}"
+        )
+
+    return best.drop('n_metas')
 
 
 def flag_aberrant_molecules(

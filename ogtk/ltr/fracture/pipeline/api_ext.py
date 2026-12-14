@@ -1228,17 +1228,26 @@ class PllPipeline:
                         metas: pl.DataFrame,
                         seq_col: str = 'consensus_seq',
                         cassette_start_anchor_len: int | None = None,
-                        group_cols: list[str] | None = None) -> pl.LazyFrame:
+                        group_cols: list[str] | None = None,
+                        validate_with_reads: pl.LazyFrame | None = None,
+                        reads_seq_col: str = 'r2_seq',
+                        junction_distance_bp: int = 200) -> pl.LazyFrame:
         """
         Rejoin assembled segments into full sequences.
 
         Uses META order to sort segments and trims overlapping META boundaries.
+        When validate_with_reads is provided, each junction is gated by read evidence
+        (at least one read in the same group containing both outer META motifs within
+        junction_distance_bp); the longest contiguous read-evidenced run is emitted.
 
         Args:
             metas: DataFrame with 'feature' for ordering
             seq_col: Name of the column containing consensus sequences (default: 'consensus_seq')
             cassette_start_anchor_len: Length of cassette start anchor (for edge segment handling)
             group_cols: Columns to group by for stitching (default: ['umi'], can include 'sbc')
+            validate_with_reads: Raw reads LazyFrame for junction-evidence gating
+            reads_seq_col: Sequence column in validate_with_reads
+            junction_distance_bp: Max bp between two META motifs in a single read for support
 
         Returns:
             LazyFrame with columns: [group_cols], stitched_seq
@@ -1249,6 +1258,9 @@ class PllPipeline:
             seq_col=seq_col,
             cassette_start_anchor_len=cassette_start_anchor_len,
             group_cols=group_cols,
+            validate_with_reads=validate_with_reads,
+            reads_seq_col=reads_seq_col,
+            junction_distance_bp=junction_distance_bp,
             logger=self.logger
         )
 
