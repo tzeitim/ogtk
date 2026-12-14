@@ -1,4 +1,4 @@
-# Plan: move fracture into its own repo (yoseflab/fracture)
+# Plan: move fracture into its own repo (git@github.com:YosefLab/fracture.git)
 
 Audit date: 2026-12-14, from host `togepi`, branch `bayes` at 875e855.
 
@@ -162,7 +162,7 @@ Fracture uses: `assemble_sequences`, `optimize_assembly`, `sweep_assembly_params
 3. Keep that small run as the first test in `tests/` (with a tiny fixture).
 
 ### Step 5: Publish
-1. Create `yoseflab/fracture` (private first). Push `main`. (You push.)
+1. `YosefLab/fracture` exists (private, empty). Push `main` to git@github.com:YosefLab/fracture.git. (You push.)
 2. Install it in a clean venv on wexac and run step 4.2 there too (LSF/SLURM paths).
 
 ### Step 6 (optional, later): Remove fracture from ogtk
